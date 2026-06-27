@@ -1,0 +1,91 @@
+{
+  "datasets": {
+    "fp_4987973296": {
+      "current": {
+        "last_seen": "2026-04-21T00:17:39Z",
+        "target": "quality",
+        "shape": {
+          "rows": 1599,
+          "cols": 12
+        },
+        "best_model": "RandomForest_Conservative",
+        "best_metrics": {
+          "model": "RandomForest_Conservative",
+          "accuracy": 0.565625,
+          "balanced_accuracy": 0.4685554998514558,
+          "f1_macro": 0.38535191599282914,
+          "precision_macro": 0.36680056502085373,
+          "recall_macro": 0.4685554998514558,
+          "train_accuracy": 0.6575449569976545,
+          "per_class_f1": {
+            "3": 0.0,
+            "4": 0.4,
+            "5": 0.6813,
+            "6": 0.4876,
+            "7": 0.521,
+            "8": 0.2222
+          }
+        }
+      },
+      "history": [
+        {
+          "last_seen": "2026-04-21T00:17:35Z",
+          "target": "quality",
+          "shape": {
+            "rows": 1599,
+            "cols": 12
+          },
+          "best_model": "DecisionTree",
+          "best_metrics": {
+            "model": "DecisionTree",
+            "accuracy": 0.48125,
+            "balanced_accuracy": 0.4301934789067143,
+            "f1_macro": 0.33653897969865504,
+            "precision_macro": 0.32403975698416326,
+            "recall_macro": 0.4301934789067143,
+            "train_accuracy": 0.5691946833463644,
+            "per_class_f1": {
+              "3": 0.2857,
+              "4": 0.1702,
+              "5": 0.5677,
+              "6": 0.5397,
+              "7": 0.3448,
+              "8": 0.1111
+            }
+          }
+        },
+        {
+          "last_seen": "2026-04-21T00:17:39Z",
+          "target": "quality",
+          "shape": {
+            "rows": 1599,
+            "cols": 12
+          },
+          "best_model": "RandomForest_Conservative",
+          "best_metrics": {
+            "model": "RandomForest_Conservative",
+            "accuracy": 0.565625,
+            "balanced_accuracy": 0.4685554998514558,
+            "f1_macro": 0.38535191599282914,
+            "precision_macro": 0.36680056502085373,
+            "recall_macro": 0.4685554998514558,
+            "train_accuracy": 0.6575449569976545,
+            "per_class_f1": {
+              "3": 0.0,
+              "4": 0.4,
+              "5": 0.6813,
+              "6": 0.4876,
+              "7": 0.521,
+              "8": 0.2222
+            }
+          }
+        }
+      ],
+      "model_wins": {
+        "DecisionTree": 1,
+        "RandomForest_Conservative": 1
+      }
+    }
+  },
+  "notes": []
+}

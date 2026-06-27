@@ -1,0 +1,116 @@
+{
+  "shape": {
+    "rows": 1599,
+    "cols": 12
+  },
+  "columns": [
+    "fixed acidity",
+    "volatile acidity",
+    "citric acid",
+    "residual sugar",
+    "chlorides",
+    "free sulfur dioxide",
+    "total sulfur dioxide",
+    "density",
+    "pH",
+    "sulphates",
+    "alcohol",
+    "quality"
+  ],
+  "missing_pct": {
+    "fixed acidity": 0.0,
+    "volatile acidity": 0.0,
+    "citric acid": 0.0,
+    "residual sugar": 0.0,
+    "chlorides": 0.0,
+    "free sulfur dioxide": 0.0,
+    "total sulfur dioxide": 0.0,
+    "density": 0.0,
+    "pH": 0.0,
+    "sulphates": 0.0,
+    "alcohol": 0.0,
+    "quality": 0.0
+  },
+  "overall_missing_pct": 0.0,
+  "target": "quality",
+  "target_dtype": "int64",
+  "is_classification": true,
+  "feature_types": {
+    "numeric": [
+      "fixed acidity",
+      "volatile acidity",
+      "citric acid",
+      "residual sugar",
+      "chlorides",
+      "free sulfur dioxide",
+      "total sulfur dioxide",
+      "density",
+      "pH",
+      "sulphates",
+      "alcohol"
+    ],
+    "categorical": []
+  },
+  "n_unique_by_col": {
+    "fixed acidity": 96,
+    "volatile acidity": 143,
+    "citric acid": 80,
+    "residual sugar": 91,
+    "chlorides": 153,
+    "free sulfur dioxide": 60,
+    "total sulfur dioxide": 144,
+    "density": 436,
+    "pH": 89,
+    "sulphates": 96,
+    "alcohol": 65,
+    "quality": 6
+  },
+  "high_correlations": [],
+  "outlier_columns": [
+    {
+      "column": "residual sugar",
+      "outlier_pct": 9.69,
+      "n_outliers": 155
+    },
+    {
+      "column": "chlorides",
+      "outlier_pct": 7.0,
+      "n_outliers": 112
+    }
+  ],
+  "id_like_columns": [],
+  "notes": [
+    "Columns with notable outliers: residual sugar (9.69%), chlorides (7.0%).",
+    "Imbalance detected (ratio=68.1): prioritise macro metrics / balanced accuracy.",
+    "Replan #1: 1 critical issue(s) found and F1=0.337 is below 0.7. Re-planning to try corrective strategies."
+  ],
+  "class_counts": {
+    "5": 681,
+    "6": 638,
+    "7": 199,
+    "4": 53,
+    "8": 18,
+    "3": 10
+  },
+  "imbalance_ratio": 68.1,
+  "n_classes": 6,
+  "plan_decisions": [
+    {
+      "step": "initial_assessment",
+      "reason": "Dataset: 1599 rows × 12 cols | size=medium | imbalance=severe (ratio=68.1) | missing=none | high_card_cats=0"
+    },
+    {
+      "step": "apply_smote_oversampling + apply_class_weights",
+      "reason": "Severe imbalance (ratio ≥ 10). Applying SMOTE and class_weight='balanced' together."
+    },
+    {
+      "step": "try_ensemble",
+      "reason": "Replan #1: low performance detected. Adding VotingClassifier ensemble of top models."
+    },
+    {
+      "step": "add_feature_engineering",
+      "reason": "Replan #1: feature engineering recommended. Adding polynomial / interaction features."
+    }
+  ],
+  "_replan_attempt": 1
+}

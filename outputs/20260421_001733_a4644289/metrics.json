@@ -1,0 +1,144 @@
+{
+  "best_metrics": {
+    "model": "RandomForest_Conservative",
+    "accuracy": 0.565625,
+    "balanced_accuracy": 0.4685554998514558,
+    "f1_macro": 0.38535191599282914,
+    "precision_macro": 0.36680056502085373,
+    "recall_macro": 0.4685554998514558,
+    "train_accuracy": 0.6575449569976545,
+    "per_class_f1": {
+      "3": 0.0,
+      "4": 0.4,
+      "5": 0.6813,
+      "6": 0.4876,
+      "7": 0.521,
+      "8": 0.2222
+    }
+  },
+  "all_metrics": [
+    {
+      "model": "RandomForest_Conservative",
+      "accuracy": 0.565625,
+      "balanced_accuracy": 0.4685554998514558,
+      "f1_macro": 0.38535191599282914,
+      "precision_macro": 0.36680056502085373,
+      "recall_macro": 0.4685554998514558,
+      "train_accuracy": 0.6575449569976545,
+      "per_class_f1": {
+        "3": 0.0,
+        "4": 0.4,
+        "5": 0.6813,
+        "6": 0.4876,
+        "7": 0.521,
+        "8": 0.2222
+      }
+    },
+    {
+      "model": "Ensemble_Top3_soft",
+      "accuracy": 0.6875,
+      "balanced_accuracy": 0.4182101344325609,
+      "f1_macro": 0.4358014054151919,
+      "precision_macro": 0.4827054496646048,
+      "recall_macro": 0.4182101344325609,
+      "train_accuracy": 1.0,
+      "per_class_f1": {
+        "3": 0.0,
+        "4": 0.1429,
+        "5": 0.7509,
+        "6": 0.6717,
+        "7": 0.6494,
+        "8": 0.4
+      }
+    },
+    {
+      "model": "GradientBoosting_Tuned",
+      "accuracy": 0.659375,
+      "balanced_accuracy": 0.4040097667855021,
+      "f1_macro": 0.436742554008741,
+      "precision_macro": 0.538030781402778,
+      "recall_macro": 0.4040097667855021,
+      "train_accuracy": 0.9069585613760751,
+      "per_class_f1": {
+        "3": 0.0,
+        "4": 0.1333,
+        "5": 0.7122,
+        "6": 0.6515,
+        "7": 0.6234,
+        "8": 0.5
+      }
+    },
+    {
+      "model": "KNN_Tuned",
+      "accuracy": 0.66875,
+      "balanced_accuracy": 0.38547283496732027,
+      "f1_macro": 0.39470661672908863,
+      "precision_macro": 0.4119365384291323,
+      "recall_macro": 0.38547283496732027,
+      "train_accuracy": 1.0,
+      "per_class_f1": {
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.7416,
+        "6": 0.6667,
+        "7": 0.56,
+        "8": 0.4
+      }
+    },
+    {
+      "model": "ExtraTrees_Deep",
+      "accuracy": 0.646875,
+      "balanced_accuracy": 0.38185763888888885,
+      "f1_macro": 0.37670096403411196,
+      "precision_macro": 0.371773767168504,
+      "recall_macro": 0.38185763888888885,
+      "train_accuracy": 0.9812353401094606,
+      "per_class_f1": {
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.7312,
+        "6": 0.6207,
+        "7": 0.575,
+        "8": 0.3333
+      }
+    },
+    {
+      "model": "LogisticRegression_L1",
+      "accuracy": 0.384375,
+      "balanced_accuracy": 0.25649927584670235,
+      "f1_macro": 0.2319398706176138,
+      "precision_macro": 0.25275469202355993,
+      "recall_macro": 0.25649927584670235,
+      "train_accuracy": 0.43862392494136043,
+      "per_class_f1": {
+        "3": 0.0,
+        "4": 0.1017,
+        "5": 0.5785,
+        "6": 0.3037,
+        "7": 0.4078,
+        "8": 0.0
+      }
+    },
+    {
+      "model": "DummyMostFrequent",
+      "accuracy": 0.425,
+      "balanced_accuracy": 0.16666666666666666,
+      "f1_macro": 0.09941520467836257,
+      "precision_macro": 0.07083333333333333,
+      "recall_macro": 0.16666666666666666,
+      "train_accuracy": 0.4261141516810008,
+      "per_class_f1": {
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.5965,
+        "6": 0.0,
+        "7": 0.0,
+        "8": 0.0
+      }
+    }
+  ],
+  "confusion_matrix_path": "outputs/20260421_001733_a4644289/confusion_matrix.png",
+  "model_comparison_path": "outputs/20260421_001733_a4644289/model_comparison.png",
+  "feature_importance_path": "outputs/20260421_001733_a4644289/feature_importance.png",
+  "classification_report": "              precision    recall  f1-score   support\n\n           3       0.00      0.00      0.00         2\n           4       0.29      0.64      0.40        11\n           5       0.68      0.68      0.68       136\n           6       0.67      0.38      0.49       128\n           7       0.39      0.78      0.52        40\n           8       0.17      0.33      0.22         3\n\n    accuracy                           0.57       320\n   macro avg       0.37      0.47      0.39       320\nweighted avg       0.62      0.57      0.57       320\n"
+}
