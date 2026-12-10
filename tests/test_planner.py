@@ -39,12 +39,11 @@ def test_plan_records_decisions():
 
 # ── imbalance handling ───────────────────────────────────────────────
 
-def test_severe_imbalance_adds_smote():
-    """Severe imbalance (≥10) should trigger SMOTE + class_weight."""
-    profile = _base_profile(imbalance_ratio=15.0)
-    plan = create_plan(profile)
-    assert "apply_smote_oversampling" in plan
+def test_severe_imbalance_uses_class_weights_not_smote_initially():
+    """SMOTE is reserved for re-planning; the first plan uses class weights."""
+    plan = create_plan(_base_profile(imbalance_ratio=25.0))
     assert "apply_class_weights" in plan
+    assert "apply_smote_oversampling" not in plan
 
 
 def test_high_imbalance_adds_class_weights_only():
@@ -65,18 +64,35 @@ def test_no_imbalance_no_special_steps():
 
 # ── size handling ────────────────────────────────────────────────────
 
-def test_small_dataset_adds_cv():
-    """Small dataset (<1000 rows) should trigger cross-validation."""
+def test_small_dataset_uses_repeated_cross_validation():
+    """Small dataset (<1000 rows) → repeated CV for more stable ranking."""
     profile = _base_profile(shape={"rows": 500, "cols": 10})
     plan = create_plan(profile)
-    assert "use_cross_validation" in plan
+    assert "use_repeated_cross_validation" in plan
 
 
-def test_large_dataset_no_cv():
-    """Large datasets should not add CV (too expensive)."""
+def test_large_dataset_skips_expensive_models_and_repeats():
+    """Large datasets skip SVC/KNN and do not repeat CV."""
     profile = _base_profile(shape={"rows": 50000, "cols": 10})
     plan = create_plan(profile)
-    assert "use_cross_validation" not in plan
+    assert "skip_expensive_models" in plan
+    assert "use_repeated_cross_validation" not in plan
+
+
+def test_id_like_columns_are_dropped():
+    plan = create_plan(_base_profile(id_like_columns=["PassengerId"]))
+    assert "drop_id_like_columns" in plan
+
+
+def test_replan_escalates_to_smote_only_for_imbalanced_data():
+    reflection = {"issues": ["Macro F1 is critically low (0.3 < 0.5)."],
+                  "suggestions": ["Consider: (2) applying SMOTE if imbalanced."]}
+    balanced = create_replan(["train_models"], _base_profile(imbalance_ratio=1.2),
+                             reflection, attempt=1)
+    imbalanced = create_replan(["train_models"], _base_profile(imbalance_ratio=12.0),
+                               reflection, attempt=1)
+    assert "apply_smote_oversampling" not in balanced
+    assert "apply_smote_oversampling" in imbalanced
 
 
 # ── missing data ─────────────────────────────────────────────────────

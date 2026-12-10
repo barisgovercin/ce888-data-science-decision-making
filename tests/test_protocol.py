@@ -187,3 +187,12 @@ def test_bootstrap_ci_is_deterministic_and_ordered():
     b = bootstrap_ci(y_true, y_pred, metric, n_boot=200, seed=3)
     assert a == b
     assert a[0] < a[1]
+
+
+def test_choose_cv_reports_training_fraction_per_fold():
+    small = choose_cv(pd.Series(["a"] * 60 + ["b"] * 40), seed=0)
+    large = choose_cv(pd.Series(["a"] * 40_000 + ["b"] * 20_000), seed=0)
+    medium = choose_cv(pd.Series(["a"] * 8_000 + ["b"] * 4_000), seed=0)
+    assert small.train_fraction == pytest.approx(0.8)
+    assert large.train_fraction == pytest.approx(0.8)
+    assert medium.train_fraction == pytest.approx(2 / 3)

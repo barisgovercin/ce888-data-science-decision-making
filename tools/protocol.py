@@ -93,6 +93,7 @@ class CVChoice:
     splitter: Any
     n_folds: int
     description: str
+    train_fraction: float  # share of the development rows each fit sees
 
 
 def choose_cv(
@@ -115,20 +116,21 @@ def choose_cv(
         else:
             splitter = ShuffleSplit(n_splits=1, test_size=VALIDATION_FRACTION, random_state=seed)
             desc = "single random validation split (not stratified: a class has <2 rows)"
-        return CVChoice(splitter, 1, desc)
+        return CVChoice(splitter, 1, desc, 1 - VALIDATION_FRACTION)
 
     k = DEFAULT_FOLDS if n <= medium_rows else MEDIUM_FOLDS
     if not can_stratify:
         k = max(2, min(k, n))
         return CVChoice(KFold(n_splits=k, shuffle=True, random_state=seed), k,
-                        f"{k}-fold CV (not stratified: a class has <2 rows)")
+                        f"{k}-fold CV (not stratified: a class has <2 rows)", (k - 1) / k)
 
     k = max(2, min(k, min_class))
     if repeated:
         splitter = RepeatedStratifiedKFold(n_splits=k, n_repeats=REPEATS, random_state=seed)
-        return CVChoice(splitter, k * REPEATS, f"repeated stratified {k}-fold CV ({REPEATS} repeats)")
+        return CVChoice(splitter, k * REPEATS,
+                        f"repeated stratified {k}-fold CV ({REPEATS} repeats)", (k - 1) / k)
     return CVChoice(StratifiedKFold(n_splits=k, shuffle=True, random_state=seed), k,
-                    f"stratified {k}-fold CV")
+                    f"stratified {k}-fold CV", (k - 1) / k)
 
 
 # ── cross-validated scoring ───────────────────────────────────────────

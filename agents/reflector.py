@@ -4,7 +4,7 @@ Reflector Agent — Deep performance analysis and adaptive re-planning.
 After each training cycle the reflector examines:
 
   • Best vs baseline improvement  (is the model actually learning?)
-  • Overfitting signals            (train-test gap)
+  • Overfitting signals            (train vs cross-validated gap)
   • Per-class performance          (which classes struggle?)
   • Model diversity                (are all models the same?)
   • Imbalance-related issues
@@ -97,22 +97,21 @@ def _overfitting_check(
     all_metrics: List[Dict[str, Any]],
 ) -> Tuple[List[str], List[str]]:
     """
-    Detect overfitting by comparing train and test performance.
-    
-    If training metrics are available, checks the gap.
+    Detect overfitting by comparing in-fold training accuracy with
+    cross-validated (out-of-fold) accuracy on development data.
     Also flags when complex models don't beat simple ones.
     """
     issues, suggestions = [], []
 
     train_acc = evaluation.get("train_accuracy")
-    test_acc = float(evaluation.get("accuracy", 0.0))
+    val_acc = float(evaluation.get("accuracy", 0.0))
 
     if train_acc is not None:
-        gap = float(train_acc) - test_acc
+        gap = float(train_acc) - val_acc
         if gap > OVERFIT_GAP_THRESHOLD:
             issues.append(
                 f"Overfitting detected: train accuracy={train_acc:.3f}, "
-                f"test accuracy={test_acc:.3f} (gap={gap:.3f})."
+                f"cross-validated accuracy={val_acc:.3f} (gap={gap:.3f})."
             )
             suggestions.append(
                 "Apply regularisation: reduce max_depth for tree models, "

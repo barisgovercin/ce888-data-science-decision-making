@@ -90,9 +90,27 @@ def _is_sequential(series: pd.Series, sample_size: int = 200) -> bool:
     return (mode_count / len(diffs)) > 0.90
 
 
+def _is_dense_integer_index(series: pd.Series, min_density: float = 0.5) -> bool:
+    """
+    Unique integers that fill most of their own range (e.g. 1..n, or a
+    shuffled subset of it after a train/test split) look like a row index.
+    Unique integers spread over a wide range (counts, amounts) do not.
+    """
+    s = series.dropna()
+    if s.empty or s.nunique() < len(s):
+        return False
+    span = float(s.max() - s.min() + 1)
+    return span > 0 and s.nunique() / span >= min_density
+
+
+def _is_text(series: pd.Series) -> bool:
+    """Object or string dtype (pandas 3 stores text as 'str', not 'object')."""
+    return pd.api.types.is_object_dtype(series) or pd.api.types.is_string_dtype(series)
+
+
 def _avg_string_length(series: pd.Series, sample_size: int = 300) -> float:
-    """Average string length of non-null values (0.0 for non-object cols)."""
-    if series.dtype != "object":
+    """Average string length of non-null values (0.0 for non-text columns)."""
+    if not _is_text(series):
         return 0.0
     sample = series.dropna().head(sample_size).astype(str)
     if sample.empty:
@@ -102,7 +120,7 @@ def _avg_string_length(series: pd.Series, sample_size: int = 300) -> float:
 
 def _looks_like_datetime(series: pd.Series, sample_size: int = 200) -> bool:
     """Try parsing a sample as datetime; if >60 % succeed → datetime-like."""
-    if series.dtype != "object":
+    if not _is_text(series):
         return False
     sample = series.dropna().head(sample_size)
     if sample.empty:
@@ -258,7 +276,7 @@ def infer_target_column(df: pd.DataFrame) -> Optional[str]:
 
 def is_classification_target(series: pd.Series) -> bool:
     """Determine whether a target column is classification-like."""
-    if series.dtype == "object" or str(series.dtype).startswith("category"):
+    if _is_text(series) or isinstance(series.dtype, pd.CategoricalDtype):
         return True
     uniq = series.nunique(dropna=True)
     return uniq <= 50
@@ -408,12 +426,20 @@ def profile_dataset(df: pd.DataFrame, target: str) -> Dict[str, Any]:
         out_strs = [f"{o['column']} ({o['outlier_pct']}%)" for o in outlier_cols[:5]]
         notes.append(f"Columns with notable outliers: {', '.join(out_strs)}.")
 
-    # ID-like columns (>98% unique)
-    id_like = [
-        c for c in df.columns.astype(str)
-        if profile["n_unique_by_col"].get(c, 0) / max(rows, 1) >= 0.98
-        and c != target
-    ]
+    # ID-like columns: ≥98 % unique *and* either non-numeric (names, codes)
+    # or an integer auto-increment.  Floats are never ID-like: continuous
+    # measurements are routinely ~100 % unique (e.g. Dry Bean, Ionosphere).
+    def _is_id_like(c: str) -> bool:
+        if c == target or profile["n_unique_by_col"].get(c, 0) / max(rows, 1) < 0.98:
+            return False
+        s = df[c]
+        if pd.api.types.is_float_dtype(s) or pd.api.types.is_bool_dtype(s):
+            return False
+        if pd.api.types.is_integer_dtype(s):
+            return _is_dense_integer_index(s)
+        return True
+
+    id_like = [c for c in df.columns.astype(str) if _is_id_like(c)]
     profile["id_like_columns"] = id_like
     if id_like:
         notes.append(f"ID-like columns detected (will be excluded): {id_like}.")

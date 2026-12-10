@@ -1,18 +1,14 @@
 """
 Agentic Data Scientist — Orchestrator.
 
-Coordinates the full offline pipeline:
+  load → infer target → split (holdout locked) → profile (development rows)
+       → plan → [config → candidates → cross-validation → reflect → re-plan?]*
+       → select best across iterations (CV) → refit on development rows
+       → evaluate the holdout once → report and memory
 
-  load → profile → plan → preprocess → train → evaluate → reflect
-                                          ↑                    ↓
-                                          └──── re-plan ◄──────┘
-
-Enhancements over the skeleton:
-  • Reads plan steps and translates them into runtime flags
-    (SMOTE, CV, ensemble, feature selection …)
-  • Records the full decision trace for the report and demo
-  • Supports multiple re-plan cycles with diminishing returns guard
-  • Comprehensive logging at every decision point
+Every decision before the final evaluation uses development data only;
+``tests/test_leakage.py`` checks this by corrupting the holdout and
+asserting that the decision trace does not change.
 """
 
 import os
@@ -36,12 +32,17 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 import pandas as pd
 import numpy as np
 
-from agents.planner import create_plan
-from agents.reflector import reflect, should_replan, apply_replan_strategy
+import time
+
 from agents.memory import JSONMemory
-from tools.data_profiler import profile_dataset, infer_target_column, dataset_fingerprint
-from tools.modelling import build_preprocessor, select_models, select_models_replan, train_models, build_ensemble
-from tools.evaluation import evaluate_best, write_markdown_report, save_json
+from agents.plan_actions import plan_to_config
+from agents.planner import create_plan
+from agents.reflector import apply_replan_strategy, reflect, should_replan
+from tools import protocol
+from tools.data_profiler import dataset_fingerprint, infer_target_column, profile_dataset
+from tools.environment import environment_info, file_sha256
+from tools.evaluation import save_json, write_final_artefacts, write_markdown_report
+from tools.modelling import build_ensemble, evaluate_candidates, select_models, select_models_replan
 
 
 @dataclass
@@ -248,7 +249,7 @@ class AgenticDataScientist:
         df.columns = [str(c).strip() for c in df.columns]
 
         # 7. Strip whitespace from string values too
-        for col in df.select_dtypes(include=["object"]).columns:
+        for col in df.select_dtypes(include=["object", "str"]).columns:
             df[col] = df[col].astype(str).str.strip()
             # Replace 'nan' strings (from stringified NaN) back to actual NaN
             df[col] = df[col].replace({"nan": np.nan, "": np.nan})
@@ -270,25 +271,6 @@ class AgenticDataScientist:
             raise ValueError("Dataset is empty.")
         return df
 
-    # ── plan interpretation ───────────────────────────────────────────
-
-    @staticmethod
-    def _plan_flags(plan: List[str]) -> Dict[str, bool]:
-        """
-        Translate plan step names into boolean runtime flags.
-
-        This bridges the planner's symbolic plan with concrete
-        modelling/preprocessing behaviours.
-        """
-        steps = set(plan)
-        return {
-            "use_smote": "apply_smote_oversampling" in steps,
-            "use_cv": "use_cross_validation" in steps,
-            "try_ensemble": "try_ensemble" in steps,
-            "apply_feature_selection": "apply_feature_selection" in steps,
-            "apply_regularisation": "apply_regularisation" in steps,
-        }
-
     # ── main run ──────────────────────────────────────────────────────
 
     def run(
@@ -300,278 +282,261 @@ class AgenticDataScientist:
         test_size: float = 0.2,
         max_replans: int = 1,
     ) -> str:
-        """
-        Execute the full agentic pipeline.
-
-        Returns the path to the output directory for this run.
-        """
-        # ── setup ─────────────────────────────────────────────────────
-        run_id = (
-            datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-            + "_"
-            + str(uuid.uuid4())[:8]
-        )
+        """Execute the full agentic pipeline; return the run's output directory."""
+        t0 = time.perf_counter()
+        run_id = datetime.now(UTC).strftime("%Y%m%d_%H%M%S") + "_" + str(uuid.uuid4())[:8]
         output_dir = os.path.join(output_root, run_id)
         os.makedirs(output_dir, exist_ok=True)
-
-        self.ctx = RunContext(
-            run_id=run_id,
-            started_at=now_iso(),
-            data_path=data_path,
-            target=target,
-            output_dir=output_dir,
-            seed=seed,
-            test_size=test_size,
-            max_replans=max_replans,
-        )
+        self.ctx = RunContext(run_id=run_id, started_at=now_iso(), data_path=data_path,
+                              target=target, output_dir=output_dir, seed=seed,
+                              test_size=test_size, max_replans=max_replans)
         self.state = {"replan_count": 0}
         self.decision_log = []
 
-        # ── load ──────────────────────────────────────────────────────
+        # ── sense: load, infer target (schema decision on the full file) ──
         df = self.load_data(data_path)
-
-        # ── target inference ──────────────────────────────────────────
-        if target.strip().lower() == "auto":
+        target_inferred = target.strip().lower() == "auto"
+        if target_inferred:
             inferred = infer_target_column(df)
             if not inferred:
-                raise ValueError(
-                    "Could not infer target column. "
-                    "Please provide --target <name>."
-                )
+                raise ValueError("Could not infer target column. Please provide --target <name>.")
             self.ctx.target = inferred
-
-            # Log the scoring breakdown for transparency
             scoreboard = getattr(infer_target_column, "_last_scoreboard", [])
-            top3 = scoreboard[:3]
-            top3_str = ", ".join(
-                f"{col}={score:.2f}" for col, score, _ in top3
-            )
+            top3 = ", ".join(f"{c}={sc:.2f}" for c, sc, _ in scoreboard[:3])
             self.record_decision(
                 "infer_target",
-                f"Automatically selected '{inferred}' as the target column. "
-                f"Top-3 scores: [{top3_str}]",
-            )
+                f"Selected '{inferred}' as the target column (structural column statistics "
+                f"only; no model fitted). Top-3 scores: [{top3}]")
         else:
-            self.record_decision(
-                "set_target",
-                f"Target column '{target}' provided by user.",
-            )
+            self.record_decision("set_target", f"Target column '{target}' provided by user.")
+        tgt = self.ctx.target
 
-        # ── profile ───────────────────────────────────────────────────
-        profile = profile_dataset(df, self.ctx.target)
-        fp = dataset_fingerprint(df, self.ctx.target)
+        # ── split first: the holdout is locked until the very end ─────────
+        split = protocol.split_holdout(df, tgt, test_size=test_size, seed=seed)
+        dev = split.dev
+        holdout = protocol.LockedHoldout(split.holdout.drop(columns=[tgt]), split.holdout[tgt])
+        dropped = (f" {split.n_dropped_missing_target} rows without a target were dropped."
+                   if split.n_dropped_missing_target else "")
+        self.record_decision(
+            "split_holdout",
+            f"{len(dev)} development rows / {holdout.n_rows} holdout rows "
+            f"({'stratified' if split.stratified else 'random, not stratified'}, "
+            f"test_size={test_size}, seed={seed}). The holdout is locked until the final "
+            f"evaluation.{dropped}")
+
+        # ── profile development data only ────────────────────────────────
+        profile = profile_dataset(dev, tgt)
+        profile["data_scope"] = "development"
+        fp = dataset_fingerprint(df, tgt)
         self.record_decision(
             "profile_dataset",
-            f"Dataset profiled: {profile['shape']['rows']} rows, "
-            f"{profile['shape']['cols']} cols, "
-            f"classification={profile['is_classification']}, "
-            f"imbalance_ratio={profile.get('imbalance_ratio')}",
-        )
+            f"Development data profiled: {profile['shape']['rows']} rows, "
+            f"{profile['shape']['cols']} cols, classification={profile['is_classification']}, "
+            f"imbalance_ratio={profile.get('imbalance_ratio')}")
 
-        # ── memory lookup ─────────────────────────────────────────────
         prev = self.memory.get_dataset_record(fp)
         if prev:
             self.record_decision(
                 "memory_hit",
                 f"Found previous run: best_model='{prev.get('best_model')}' "
-                f"for fingerprint={fp}.",
-            )
+                f"(selected by cross-validation) for fingerprint={fp}.")
 
-        # ── initial plan ──────────────────────────────────────────────
         plan = create_plan(profile, memory_hint=prev)
-        self.log(f"Plan: {plan}")
-
-        # Log each planner decision
         for d in profile.get("plan_decisions", []):
             self.record_decision(d["step"], d["reason"])
 
-        # ── execution loop ────────────────────────────────────────────
+        X_dev, y_dev = dev.drop(columns=[tgt]), dev[tgt]
+        leaderboard: list[dict[str, Any]] = []
+        reflections: list[dict[str, Any]] = []
+        validation_scheme = ""
         iteration = 0
+
+        # ── plan → act → reflect loop (development data only) ────────────
         while True:
             iteration += 1
             self.log(f"=== Execution iteration {iteration} ===")
+            config = plan_to_config(plan, profile)
+            active = {k: v for k, v in config.as_dict().items() if v not in (None, False, ())}
+            self.record_decision("runtime_config", f"Iteration {iteration} executes: {active}")
 
-            # Translate plan steps into runtime flags
-            flags = self._plan_flags(plan)
-            self.record_decision(
-                "plan_flags",
-                f"Runtime flags: {flags}",
-            )
+            cv = protocol.choose_cv(y_dev, seed=seed, repeated=config.repeated_cv)
+            if cv.description != validation_scheme:
+                validation_scheme = cv.description
+                self.record_decision("validation_scheme",
+                                     f"Model ranking uses {cv.description} on development data.")
 
-            # Build preprocessor
-            preprocessor = build_preprocessor(profile)
-
-            # Select models — use different pool on replan iterations
             if iteration == 1:
-                candidates = select_models(profile, seed=self.ctx.seed)
+                candidates = select_models(profile, seed=seed, config=config)
             else:
-                candidates = select_models_replan(
-                    profile,
-                    seed=self.ctx.seed,
-                    attempt=iteration - 1,
-                )
-                self.record_decision(
-                    "replan_model_selection",
-                    "Using alternative model pool with tuned hyperparameters.",
-                )
+                candidates = select_models_replan(profile, seed=seed, attempt=iteration - 1,
+                                                  config=config)
+                self.record_decision("replan_model_selection",
+                                     "Using the alternative model pool for re-planning.")
+            self.log(f"Candidate models: {[n for n, _ in candidates]}")
 
-            self.log(
-                f"Candidate models: {[n for n, _ in candidates]}"
-            )
+            payload = evaluate_candidates(candidates, X_dev, y_dev, cv, profile, config,
+                                          seed=seed, verbose=self.verbose)
+            for note in payload["notes"]:
+                self.record_decision("resampling", note)
+            for failure in payload["failures"]:
+                self.record_decision("candidate_failed", f"{failure['name']}: {failure['error']}")
 
-            # Train all candidates
-            results = train_models(
-                df=df,
-                target=self.ctx.target,
-                preprocessor=preprocessor,
-                candidates=candidates,
-                seed=self.ctx.seed,
-                test_size=self.ctx.test_size,
-                output_dir=self.ctx.output_dir,
-                verbose=self.verbose,
-                use_smote=flags["use_smote"],
-                use_cv=flags["use_cv"],
-            )
-
-            # Optionally build and evaluate an ensemble
-            if flags["try_ensemble"]:
-                ensemble_info = build_ensemble(results, top_k=3)
-                if ensemble_info:
-                    ens_name, ens_model = ensemble_info
-                    self.log(f"Building ensemble: {ens_name}")
+            if config.try_ensemble:
+                ensemble = build_ensemble(payload, top_k=3)
+                if ensemble:
                     self.record_decision(
                         "try_ensemble",
-                        f"Building {ens_name} from top-3 models.",
-                    )
-                    # Train ONLY the ensemble (not all models again)
-                    ens_results = train_models(
-                        df=df,
-                        target=self.ctx.target,
-                        preprocessor=preprocessor,
-                        candidates=[(ens_name, ens_model)],
-                        seed=self.ctx.seed,
-                        test_size=self.ctx.test_size,
-                        output_dir=self.ctx.output_dir,
-                        verbose=self.verbose,
-                        use_smote=flags["use_smote"],
-                        use_cv=False,
-                    )
-                    # Merge ensemble result into main results
-                    if ens_results["results"]:
-                        results["results"].extend(ens_results["results"])
-                        results["all_metrics"].extend(ens_results["all_metrics"])
-                        # Re-sort and pick new best
-                        results["results"].sort(
-                            key=lambda r: (
-                                r["metrics"]["balanced_accuracy"],
-                                r["metrics"]["f1_macro"],
-                            ),
-                            reverse=True,
-                        )
-                        results["best"] = results["results"][0]
-                        results["all_metrics"] = [
-                            r["metrics"] for r in results["results"]
-                        ]
+                        f"Building {ensemble[0]} from the top cross-validated models: "
+                        f"{[n for n, _ in ensemble[1].estimators]}.")
+                    ens = evaluate_candidates([ensemble], X_dev, y_dev, cv, profile,
+                                              payload["config"], seed=seed, verbose=self.verbose)
+                    payload["results"].extend(ens["results"])
+                    payload["results"].sort(key=lambda r: (r["metrics"]["balanced_accuracy"],
+                                                           r["metrics"]["f1_macro"]), reverse=True)
 
-            # Evaluate best model
-            eval_payload = evaluate_best(
-                results, output_dir=self.ctx.output_dir,
-            )
+            for r in payload["results"]:
+                r["iteration"] = iteration
+                r["metrics"]["iteration"] = iteration
+            leaderboard.extend(payload["results"])
 
-            best = eval_payload["best_metrics"]
+            best = payload["results"][0]["metrics"]
             self.record_decision(
-                "best_model_selected",
-                f"Best model: {best['model']} — "
-                f"balanced_acc={best['balanced_accuracy']:.3f}, "
-                f"f1_macro={best['f1_macro']:.3f}",
-            )
+                "iteration_best",
+                f"Iteration {iteration}: {best['model']} — CV balanced_acc="
+                f"{best['balanced_accuracy']:.3f}±{best['balanced_accuracy_std']:.3f}, "
+                f"f1_macro={best['f1_macro']:.3f}")
 
-            # Reflect
-            reflection = reflect(
-                dataset_profile=profile,
-                evaluation=best,
-                all_metrics=eval_payload["all_metrics"],
-            )
-
+            reflection = reflect(dataset_profile=profile, evaluation=best,
+                                 all_metrics=[r["metrics"] for r in payload["results"]])
+            reflection["iteration"] = iteration
+            reflections.append(reflection)
             self.record_decision(
                 "reflection",
-                f"Status={reflection['status']}, "
-                f"issues={len(reflection['issues'])}, "
-                f"replan={reflection['replan_recommended']}",
-            )
+                f"Status={reflection['status']}, issues={len(reflection['issues'])}, "
+                f"replan={reflection['replan_recommended']}")
 
-            # ── save artefacts ────────────────────────────────────────
-            save_json(
-                os.path.join(self.ctx.output_dir, "eda_summary.json"),
-                profile,
-            )
-            save_json(
-                os.path.join(self.ctx.output_dir, "plan.json"),
-                {"plan": plan, "decisions": self.decision_log},
-            )
-            save_json(
-                os.path.join(self.ctx.output_dir, "metrics.json"),
-                eval_payload,
-            )
-            save_json(
-                os.path.join(self.ctx.output_dir, "reflection.json"),
-                reflection,
-            )
-
-            # Write markdown report
-            write_markdown_report(
-                out_path=os.path.join(self.ctx.output_dir, "report.md"),
-                ctx=self.ctx,
-                fingerprint=fp,
-                dataset_profile=profile,
-                plan=plan,
-                eval_payload=eval_payload,
-                reflection=reflection,
-            )
-
-            # ── update memory ─────────────────────────────────────────
-            self.memory.upsert_dataset_record(fp, {
-                "last_seen": now_iso(),
-                "target": self.ctx.target,
-                "shape": profile["shape"],
-                "best_model": best["model"],
-                "best_metrics": best,
-            })
-
-            # ── replan decision ───────────────────────────────────────
             if not should_replan(reflection):
-                self.record_decision(
-                    "finish",
-                    "No re-plan needed. Pipeline complete.",
-                )
+                self.record_decision("stop_iterating", "No re-plan needed.")
                 break
-
-            if self.state["replan_count"] >= self.ctx.max_replans:
+            if self.state["replan_count"] >= max_replans:
                 self.record_decision(
-                    "finish",
-                    f"Re-plan suggested but max_replans "
-                    f"({self.ctx.max_replans}) reached. Stopping.",
-                )
-                self.log("Replan suggested, but max_replans reached. Stopping.")
+                    "stop_iterating",
+                    f"Re-plan suggested but max_replans ({max_replans}) reached.")
                 break
-
-            # Apply replan
             self.state["replan_count"] += 1
-            self.log(
-                f"Replanning attempt #{self.state['replan_count']}..."
-            )
-            self.record_decision(
-                f"replan_{self.state['replan_count']}",
-                reflection.get("replan_reason", "Reflector recommended re-plan."),
-            )
-
+            self.record_decision(f"replan_{self.state['replan_count']}",
+                                 reflection.get("replan_reason", "Reflector recommended re-plan."))
             plan, profile = apply_replan_strategy(plan, profile, reflection)
+            for d in profile.get("plan_decisions", [])[-3:]:
+                if d["reason"].startswith(f"Replan #{self.state['replan_count']}"):
+                    self.record_decision(d["step"], d["reason"])
 
-        # ── save full decision trace ──────────────────────────────────
-        save_json(
-            os.path.join(self.ctx.output_dir, "decision_trace.json"),
-            self.decision_log,
+        # ── final selection across all iterations (CV only) ──────────────
+        leaderboard.sort(key=lambda r: (r["metrics"]["balanced_accuracy"],
+                                        r["metrics"]["f1_macro"]), reverse=True)
+        chosen = leaderboard[0]
+        cm = chosen["metrics"]
+        self.record_decision(
+            "final_model_selected",
+            f"{chosen['name']} (iteration {chosen['iteration']}) chosen across all iterations "
+            f"by CV balanced accuracy ({cm['balanced_accuracy']:.3f}, macro-F1 "
+            f"{cm['f1_macro']:.3f}) on development data.")
+        if prev and prev.get("best_model"):
+            agree = "agrees" if prev["best_model"] == chosen["name"] else "differs"
+            self.record_decision("memory_hint_check",
+                                 f"Advisory memory hint '{prev['best_model']}' {agree} with "
+                                 f"this run's CV winner.")
+
+        # ── refit on all development rows, evaluate the holdout once ─────
+        fitted = chosen["factory"]()
+        fitted.fit(X_dev, y_dev)
+        final = holdout.evaluate(fitted, model_name=chosen["name"], seed=seed)
+        lo, hi = final["ci95"]["f1_macro"]
+        self.record_decision(
+            "final_holdout_evaluation",
+            f"Holdout evaluated once ({final['n']} rows): f1_macro={final['f1_macro']:.3f} "
+            f"(95% CI {lo:.3f}–{hi:.3f}), balanced_acc={final['balanced_accuracy']:.3f}.")
+
+        self._write_artefacts(
+            df=df, fp=fp, profile=profile, plan=plan, leaderboard=leaderboard, chosen=chosen,
+            final=final, fitted=fitted, reflections=reflections, split=split,
+            holdout=holdout, validation_scheme=validation_scheme, iterations=iteration,
+            target_inferred=target_inferred, runtime=time.perf_counter() - t0,
         )
+        self.memory.upsert_dataset_record(fp, {
+            "last_seen": now_iso(),
+            "target": tgt,
+            "shape": {"rows": int(df.shape[0]), "cols": int(df.shape[1])},
+            "best_model": chosen["name"],
+            "selection_metrics": _public_metrics(cm),
+            "final_holdout_metrics": {k: final[k] for k in ("accuracy", "balanced_accuracy",
+                                                            "f1_macro", "n")},
+            "note": "best_model was chosen by cross-validation on development data; "
+                    "holdout metrics are stored for reference and never used for planning.",
+        })
+        self.log(f"Done. Outputs saved to: {output_dir}")
+        return output_dir
 
-        self.log(f"Done. Outputs saved to: {self.ctx.output_dir}")
-        return self.ctx.output_dir
+    # ── artefacts ─────────────────────────────────────────────────────
+
+    def _write_artefacts(self, *, df, fp, profile, plan, leaderboard, chosen, final, fitted,
+                         reflections, split, holdout, validation_scheme, iterations,
+                         target_inferred, runtime) -> None:
+        out = self.ctx.output_dir
+        board = [_public_metrics(r["metrics"]) for r in leaderboard]
+        protocol_info = {
+            "n_rows_total": int(df.shape[0]),
+            "n_dev": int(len(split.dev)),
+            "n_holdout": int(holdout.n_rows),
+            "n_dropped_missing_target": split.n_dropped_missing_target,
+            "stratified_split": split.stratified,
+            "validation_scheme": validation_scheme,
+            "selection_metric": "cross-validated balanced accuracy (tie-break: macro-F1)",
+        }
+        save_json(os.path.join(out, "eda_summary.json"), profile)
+        save_json(os.path.join(out, "plan.json"), {"plan": plan, "decisions": self.decision_log})
+        save_json(os.path.join(out, "metrics.json"), {
+            "protocol": protocol_info,
+            "selection": {"leaderboard": board, "selected_model": chosen["name"],
+                          "selected_iteration": chosen["iteration"]},
+            "final_holdout": final,
+        })
+        save_json(os.path.join(out, "reflection.json"),
+                  {"final": reflections[-1], "history": reflections})
+        paths = write_final_artefacts(final, board, fitted, out)
+        write_markdown_report(
+            out_path=os.path.join(out, "report.md"), ctx=self.ctx, fingerprint=fp,
+            dataset_profile=profile, plan=plan, leaderboard=board,
+            selected={"model": chosen["name"], "iteration": chosen["iteration"]},
+            final=final, reflection=reflections[-1], protocol=protocol_info)
+        holdout_keys = ("accuracy", "balanced_accuracy", "f1_macro", "precision_macro",
+                        "recall_macro", "n", "ci95", "per_class")
+        save_json(os.path.join(out, "run_summary.json"), {
+            "run_id": self.ctx.run_id,
+            "dataset": self.ctx.data_path,
+            "dataset_sha256": file_sha256(self.ctx.data_path),
+            "target": self.ctx.target,
+            "target_inferred": target_inferred,
+            "seed": self.ctx.seed,
+            "test_size": self.ctx.test_size,
+            "max_replans": self.ctx.max_replans,
+            **protocol_info,
+            "iterations": iterations,
+            "replans": self.state["replan_count"],
+            "selected_model": chosen["name"],
+            "selected_iteration": chosen["iteration"],
+            "cv": {k: chosen["metrics"][k] for k in (
+                "balanced_accuracy", "balanced_accuracy_std", "f1_macro", "f1_macro_std",
+                "accuracy", "n_folds")},
+            "holdout": {k: final[k] for k in holdout_keys},
+            "holdout_evaluations": holdout.n_evaluations,
+            "runtime_seconds": round(runtime, 2),
+            "artefacts": {k: (os.path.basename(v) if v else None) for k, v in paths.items()},
+            "environment": environment_info(),
+        })
+        save_json(os.path.join(out, "decision_trace.json"), self.decision_log)
+
+
+def _public_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
+    """Metrics without timing noise, for JSON artefacts and memory."""
+    return {k: v for k, v in metrics.items() if k != "fit_seconds"}

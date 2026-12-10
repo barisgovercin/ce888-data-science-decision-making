@@ -60,7 +60,9 @@ def _high_cardinality_cats(profile: Dict[str, Any]) -> List[str]:
     """Return categorical columns with more unique values than threshold."""
     cat_cols = profile.get("feature_types", {}).get("categorical", [])
     n_unique = profile.get("n_unique_by_col", {})
-    return [c for c in cat_cols if n_unique.get(c, 0) > HIGH_CARDINALITY]
+    id_like = set(profile.get("id_like_columns", []))
+    return [c for c in cat_cols
+            if n_unique.get(c, 0) > HIGH_CARDINALITY and c not in id_like]
 
 
 def _imbalance_tag(ratio: float) -> str:
@@ -98,21 +100,23 @@ def _add_missing_strategy(plan: List[str], severity: str,
         decisions.append({
             "step": "drop_high_missing_columns",
             "reason": f"Columns with >40 % missing detected: {high_cols}. "
-                      "Dropping to avoid noisy imputation.",
+                      "Excluding them from the features; remaining gaps get "
+                      "median/most-frequent imputation plus missing-value indicators.",
         })
     elif severity == "moderate":
         plan.insert(idx, "impute_moderate_missing")
         decisions.append({
             "step": "impute_moderate_missing",
             "reason": "Moderate missingness (20-40 %) detected. "
-                      "Applying iterative or KNN imputation.",
+                      "Median/most-frequent imputation plus missing-value "
+                      "indicator features.",
         })
     elif severity == "low":
         plan.insert(idx, "impute_simple_missing")
         decisions.append({
             "step": "impute_simple_missing",
-            "reason": "Low missingness (<20 %) detected. "
-                      "Applying median/mode imputation.",
+            "reason": "Low missingness (5-20 %) detected. "
+                      "Median/most-frequent imputation.",
         })
     return plan
 
@@ -123,12 +127,12 @@ def _add_imbalance_strategy(plan: List[str], tag: str,
     idx = plan.index("train_models")
 
     if tag == "severe":
-        plan.insert(idx, "apply_smote_oversampling")
-        plan.insert(idx + 1, "apply_class_weights")
+        plan.insert(idx, "apply_class_weights")
         decisions.append({
-            "step": "apply_smote_oversampling + apply_class_weights",
-            "reason": "Severe imbalance (ratio ≥ 10). "
-                      "Applying SMOTE and class_weight='balanced' together.",
+            "step": "apply_class_weights",
+            "reason": "Severe imbalance (ratio ≥ 10). Using class_weight='balanced'. "
+                      "SMOTE-family oversampling is reserved for re-planning and is "
+                      "kept only if it improves the cross-validated score.",
         })
     elif tag == "high":
         plan.insert(idx, "apply_class_weights")
@@ -150,7 +154,8 @@ def _add_cardinality_strategy(plan: List[str], high_card: List[str],
     decisions.append({
         "step": "reduce_high_cardinality",
         "reason": f"High-cardinality categoricals detected: {high_card}. "
-                  "Applying frequency/target encoding instead of one-hot.",
+                  "Capped one-hot encoding (at most 20 levels per column, rare "
+                  "levels pooled) instead of full one-hot.",
     })
     return plan
 
@@ -164,8 +169,9 @@ def _add_dimensionality_strategy(plan: List[str], n_cols: int,
     plan.insert(idx, "apply_feature_selection")
     decisions.append({
         "step": "apply_feature_selection",
-        "reason": f"High dimensionality ({n_cols} columns). "
-                  "Applying variance threshold + mutual-information selection.",
+        "reason": f"High dimensionality ({n_cols} columns). Variance filter + "
+                  "ANOVA F-test selection keeping the top 50 % of encoded "
+                  "features, fitted inside each training fold.",
     })
     return plan
 
@@ -175,23 +181,36 @@ def _add_size_strategy(plan: List[str], size_tag: str,
     """Adapt model selection and validation to dataset size."""
     if size_tag == "small":
         idx = plan.index("train_models")
-        plan.insert(idx, "use_cross_validation")
+        plan.insert(idx, "use_repeated_cross_validation")
         decisions.append({
-            "step": "use_cross_validation",
-            "reason": "Small dataset (<1 000 rows). Using stratified k-fold "
-                      "cross-validation to get reliable estimates.",
-        })
-        decisions.append({
-            "step": "prefer_simple_models",
-            "reason": "Small dataset: prioritising simpler models "
-                      "(Logistic Regression, small RF) to avoid overfitting.",
+            "step": "use_repeated_cross_validation",
+            "reason": "Small dataset (<1 000 development rows). Repeated stratified "
+                      "k-fold CV (3 repeats) for a more stable model ranking.",
         })
     elif size_tag == "large":
+        idx = plan.index("select_models")
+        plan.insert(idx + 1, "skip_expensive_models")
         decisions.append({
             "step": "skip_expensive_models",
-            "reason": "Large dataset (>15 000 rows): skipping SVC to keep "
-                      "runtime manageable. Gradient Boosting preferred.",
+            "reason": "Large dataset (≥15 000 development rows): leaving SVC and "
+                      "KNN out of the candidate pool to keep runtime manageable.",
         })
+    return plan
+
+
+def _add_id_strategy(plan: List[str], profile: Dict[str, Any],
+                     decisions: List[Dict]) -> List[str]:
+    """Exclude identifier-like columns (row ids, unique names) from the features."""
+    id_like = profile.get("id_like_columns", [])
+    if not id_like:
+        return plan
+    idx = plan.index("build_preprocessor")
+    plan.insert(idx, "drop_id_like_columns")
+    decisions.append({
+        "step": "drop_id_like_columns",
+        "reason": f"Identifier-like columns detected: {id_like}. Excluding them "
+                  "from the features (they cannot generalise).",
+    })
     return plan
 
 
@@ -206,8 +225,10 @@ def _add_memory_hints(plan: List[str], memory_hint: Optional[Dict],
         plan.append(f"prioritize_model:{best_prev}")
         decisions.append({
             "step": f"prioritize_model:{best_prev}",
-            "reason": f"Memory recall: '{best_prev}' performed best on a "
-                      "previous run with the same dataset fingerprint.",
+            "reason": f"Memory recall (advisory): '{best_prev}' was selected by "
+                      "cross-validation on a previous run with the same dataset "
+                      "fingerprint. Recorded and compared with this run's CV "
+                      "winner; it does not change the candidate pool.",
         })
     return plan
 
@@ -259,6 +280,7 @@ def create_plan(
     })
 
     # ── conditional insertions (order matters) ────────────────────────
+    plan = _add_id_strategy(plan, dataset_profile, decisions)
     plan = _add_missing_strategy(plan, miss_severity, high_miss, decisions)
     plan = _add_cardinality_strategy(plan, high_card, decisions)
     plan = _add_dimensionality_strategy(plan, cols, decisions)
@@ -331,15 +353,19 @@ def create_replan(
                           "Adding VotingClassifier ensemble of top models.",
             })
 
-    # ── Strategy 3: if imbalance mentioned → escalate strategy ────────
-    if any("imbalance" in s.lower() for s in suggestions):
+    # ── Strategy 3: imbalance still hurting → try SMOTE-family ─────────
+    imbalanced = float(dataset_profile.get("imbalance_ratio") or 1.0) >= HIGH_IMBALANCE
+    if imbalanced and any("imbalance" in s.lower() or "smote" in s.lower()
+                          for s in suggestions):
         if "apply_smote_oversampling" not in plan:
             idx = plan.index("train_models") if "train_models" in plan else len(plan)
             plan.insert(idx, "apply_smote_oversampling")
             decisions.append({
                 "step": "apply_smote_oversampling",
                 "reason": f"Replan #{attempt}: imbalance still problematic. "
-                          "Escalating to SMOTE oversampling.",
+                          "Trying SMOTE-family oversampling inside each training "
+                          "fold (instead of class weights); the cross-validated "
+                          "comparison decides whether it is kept.",
             })
 
     # ── Strategy 4: if feature engineering suggested ──────────────────
@@ -349,8 +375,8 @@ def create_replan(
             plan.insert(idx + 1, "add_feature_engineering")
             decisions.append({
                 "step": "add_feature_engineering",
-                "reason": f"Replan #{attempt}: feature engineering recommended. "
-                          "Adding polynomial / interaction features.",
+                "reason": f"Replan #{attempt}: feature engineering recommended "
+                          "(advisory only — no features are generated automatically).",
             })
 
     plan.append(f"replan_attempt_{attempt}")

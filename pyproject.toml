@@ -32,6 +32,8 @@ addopts = "-ra"
 filterwarnings = [
     "error::DeprecationWarning",
     "error::FutureWarning",
+    # third-party: imbalanced-learn 0.14.2 (SMOTEN) calls SciPy distance helpers deprecated in SciPy 1.18
+    "ignore:.*is deprecated in favor of `scipy\\.spatial\\.distance:DeprecationWarning",
 ]
 
 [tool.coverage.run]

@@ -149,3 +149,33 @@ def test_profile_raises_for_missing_target():
     df = pd.DataFrame({"a": [1, 2, 3]})
     with pytest.raises(ValueError):
         profile_dataset(df, "not_a_column")
+
+
+# ── ID-like detection ────────────────────────────────────────────────
+
+def test_id_like_detection_never_flags_float_features():
+    """Continuous floats are often ~100 % unique but are real features."""
+    rng = np.random.default_rng(0)
+    n = 200
+    df = pd.DataFrame({
+        "perimeter": rng.normal(size=n),            # float, unique
+        "count": rng.choice(10**6, n, replace=False),  # int, unique, not sequential
+        # a shuffled 80 % subset of a row index, as seen after the holdout split
+        "row_id": rng.permutation(np.arange(1, n * 5 // 4 + 1))[:n],
+        "name": [f"person {i}" for i in range(n)],   # string, unique
+        "label": rng.choice(["a", "b"], n),
+    })
+    profile = profile_dataset(df, "label")
+    assert set(profile["id_like_columns"]) == {"row_id", "name"}
+
+
+# ── pandas 3 string dtype ────────────────────────────────────────────
+
+def test_string_dtype_columns_get_text_and_datetime_penalties():
+    """pandas 3 stores text as 'str', not 'object'; penalties must still apply."""
+    from tools.data_profiler import _avg_string_length, _looks_like_datetime
+    text = pd.Series(["a fairly long free-text description number %d" % i for i in range(50)],
+                     dtype="str")
+    dates = pd.Series(["2024-01-%02d" % (i % 28 + 1) for i in range(50)], dtype="str")
+    assert _avg_string_length(text) > 30
+    assert _looks_like_datetime(dates)
