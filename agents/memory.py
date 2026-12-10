@@ -16,11 +16,11 @@ import json
 import os
 import shutil
 from typing import Any, Dict, List, Optional
-from datetime import datetime
+from datetime import UTC, datetime
 
 
 def now_iso() -> str:
-    return datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 class JSONMemory:
@@ -41,13 +41,14 @@ class JSONMemory:
         }
     """
 
-    def __init__(self, path: str = "agent_memory.json"):
+    def __init__(self, path: Optional[str] = "agent_memory.json"):
+        """``path=None`` keeps memory in-process only (nothing is written)."""
         self.path = path
         self.data: Dict[str, Any] = {"datasets": {}, "notes": []}
         self._load()
 
     def _load(self) -> None:
-        if not os.path.exists(self.path):
+        if self.path is None or not os.path.exists(self.path):
             return
         try:
             with open(self.path, "r", encoding="utf-8") as f:
@@ -61,6 +62,8 @@ class JSONMemory:
             }
 
     def save(self) -> None:
+        if self.path is None:
+            return
         with open(self.path, "w", encoding="utf-8") as f:
             json.dump(self.data, f, indent=2, ensure_ascii=False)
 

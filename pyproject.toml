@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "offline-agentic-data-scientist"
+version = "1.1.0"
+description = "Offline sense-plan-act-reflect agent for tabular classification (University of Essex CE888 coursework, revised)."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Muhammed Baris Govercin" }]
+dependencies = [
+    "numpy>=2.5,<2.6",
+    "pandas>=3.1,<3.2",
+    "scikit-learn>=1.10,<1.11",
+    "scipy>=1.18,<1.19",
+    "matplotlib>=3.11,<3.12",
+    "imbalanced-learn>=0.14.2,<0.15",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "pytest-cov==7.1.0", "ruff==0.17.6"]
+
+[tool.setuptools]
+py-modules = ["agentic_data_scientist", "run_agent"]
+packages = ["agents", "tools"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = [
+    "error::DeprecationWarning",
+    "error::FutureWarning",
+]
+
+[tool.coverage.run]
+source = ["agents", "tools", "agentic_data_scientist", "run_agent"]
+branch = false
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["eda", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]

@@ -12,7 +12,6 @@ Enhancements over the skeleton:
 from typing import Any, Dict, List, Optional, Tuple
 
 import os
-import warnings
 import pandas as pd
 import numpy as np
 
@@ -54,7 +53,6 @@ try:
 except ImportError:
     HAS_SMOTE = False
 
-warnings.filterwarnings("ignore", category=UserWarning)
 
 
 # ── preprocessing ─────────────────────────────────────────────────────
@@ -175,7 +173,6 @@ def select_models(
             "SVC_RBF",
             SVC(
                 kernel="rbf",
-                probability=True,
                 class_weight=class_weight,
                 random_state=seed,
             ),
@@ -430,7 +427,7 @@ def select_models_replan(
         "LogisticRegression_L1",
         LogisticRegression(
             solver="saga",
-            max_iter=3000, C=0.5, l1_ratio=1.0,
+            max_iter=3000, alpha=2.0, l1_ratio=1.0,  # alpha = 1/C, C=0.5
             class_weight=class_weight,
             random_state=seed + attempt,
         ),

@@ -20,7 +20,7 @@ import sys
 import json
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
 
 # ── Force UTF-8 stdout/stderr on Windows ──────────────────────────────
@@ -59,7 +59,7 @@ class RunContext:
 
 def now_iso() -> str:
     """Return current UTC time in ISO-8601 format."""
-    return datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 class AgenticDataScientist:
@@ -75,7 +75,7 @@ class AgenticDataScientist:
       6. Persists all artefacts and updates memory for future runs
     """
 
-    def __init__(self, memory_path: str = "agent_memory.json", verbose: bool = True):
+    def __init__(self, memory_path: Optional[str] = "agent_memory.json", verbose: bool = True):
         self.verbose = verbose
         self.memory = JSONMemory(memory_path)
         self.ctx: Optional[RunContext] = None
@@ -183,8 +183,6 @@ class AgenticDataScientist:
             data_ratio = matches_data_type / total
             return data_ratio < 0.5  # if <50% look like data, assume header
 
-        except Exception:
-            return True  # default: assume header
         except Exception:
             return True  # default: assume header
 
@@ -309,7 +307,7 @@ class AgenticDataScientist:
         """
         # ── setup ─────────────────────────────────────────────────────
         run_id = (
-            datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+            datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
             + "_"
             + str(uuid.uuid4())[:8]
         )

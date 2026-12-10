@@ -9,6 +9,8 @@ Enhancements over the skeleton:
   • Richer notes with actionable warnings
 """
 
+import hashlib
+import warnings
 from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
 import numpy as np
@@ -105,7 +107,11 @@ def _looks_like_datetime(series: pd.Series, sample_size: int = 200) -> bool:
     sample = series.dropna().head(sample_size)
     if sample.empty:
         return False
-    parsed = pd.to_datetime(sample, errors="coerce", infer_datetime_format=True)
+    # ``infer_datetime_format`` was a deprecated no-op; pandas' default
+    # inference is identical.  Silence only its per-element fallback notice.
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message="Could not infer format", category=UserWarning)
+        parsed = pd.to_datetime(sample, errors="coerce")
     return parsed.notna().mean() > 0.60
 
 
@@ -265,8 +271,10 @@ def dataset_fingerprint(df: pd.DataFrame, target: str) -> str:
     cols = ",".join(df.columns.astype(str).tolist())
     shape = f"{df.shape[0]}x{df.shape[1]}"
     base = f"{shape}|{target}|{cols}"
-    h = abs(hash(base)) % (10**12)
-    return f"fp_{h}"
+    # hashlib (not the built-in hash()) so the value is identical across
+    # processes; built-in str hashing is salted per interpreter run.
+    digest = hashlib.sha256(base.encode("utf-8")).hexdigest()
+    return f"fp_{digest[:12]}"
 
 
 # ── correlation analysis ──────────────────────────────────────────────
