@@ -1,294 +1,241 @@
 # Offline Agentic Data Scientist
 
-**Module:** CE888 — Data Science and Decision Making  
-**Student:** Muhammed Baris Govercin  
-**Registration No:** 2501385  
-**Academic Year:** 2025/2026  
+[![tests](https://github.com/barisgovercin/ce888-data-science-decision-making/actions/workflows/tests.yml/badge.svg)](https://github.com/barisgovercin/ce888-data-science-decision-making/actions/workflows/tests.yml)
 
----
+**Module:** CE888 Data Science and Decision Making, University of Essex (2025/26; submitted April 2026)
+**Author:** Muhammed Baris Govercin · **Registration No:** 2501385
+**Revised:** December 2026. The evaluation protocol was rebuilt to remove test-set leakage; see [What changed](#what-changed-in-the-december-2026-revision).
 
-## Overview
+The agent runs classification end to end on a CSV file it has not seen before, with no
+LLMs and no network access. In turn, it:
 
-This project implements an **Offline Agentic Data Scientist** — an autonomous agent that performs end-to-end classification tasks on unseen datasets without relying on Large Language Models. The agent uses rule-based reasoning, statistical heuristics, and persistent memory to autonomously profile datasets, plan execution strategies, train and evaluate models, reflect on results, and adaptively re-plan when performance is insufficient.
+1. infers the target column;
+2. profiles the data;
+3. writes a plan in which each step carries a stated reason;
+4. turns the plan into concrete preprocessing and model settings;
+5. selects a model by cross-validation;
+6. reflects on the results and re-plans if they are weak;
+7. reports a final score on a holdout set that it touches exactly once.
 
-The system is designed around the principle that **agent behaviour matters more than raw accuracy**. Every decision the agent makes is logged with a human-readable reason, creating a full decision trace that can be inspected and audited.
+Every decision is logged with its reason in `decision_trace.json`.
 
----
-
-## System Architecture
+## How it works
 
 ```
-┌─────────────────────────────────────────────────────┐
-│                   run_agent.py                      │
-│                  (Entry Point)                      │
-└──────────────────────┬──────────────────────────────┘
-                       │
-                       ▼
-┌─────────────────────────────────────────────────────┐
-│          agentic_data_scientist.py                  │
-│              (Orchestrator)                         │
-│                                                     │
-│  load → profile → plan → train → evaluate → reflect│
-│                     ▲                          │    │
-│                     └──────── re-plan ◄────────┘    │
-└──────┬──────────┬──────────┬────────────────────────┘
-       │          │          │
-       ▼          ▼          ▼
-┌──────────┐ ┌──────────┐ ┌──────────────────────────┐
-│ agents/  │ │ tools/   │ │  Persistent Memory       │
-│          │ │          │ │  (agent_memory.json)      │
-│ planner  │ │ profiler │ │                          │
-│ reflector│ │ modelling│ │  • Dataset fingerprints  │
-│ memory   │ │ evaluate │ │  • Model win history     │
-└──────────┘ └──────────┘ │  • Run history           │
-                          └──────────────────────────┘
+CSV ──► load (delimiter, header, NA markers) ──► infer target (column structure only, no model fitted)
+                                                     │
+                                                     ▼
+                          stratified split: development 80 % │ holdout 20 % ──► LockedHoldout (sealed)
+                                                     │
+                                                     ▼
+           profile (development rows only) ──► plan ──► RuntimeConfig ──► cross-validated model selection
+                                                ▲                                  │
+                                                └──── re-plan ◄── reflect (CV metrics)
+                                                                                   │
+                               best model across all iterations (CV score), refitted on development rows
+                                                                                   │
+                                                                                   ▼
+                                       LockedHoldout.evaluate() ── once ──► metrics + 95 % bootstrap CI
 ```
 
-The orchestrator follows a **sense-plan-act-reflect** loop:
+| Component | File | Role |
+|---|---|---|
+| Orchestrator | `agentic_data_scientist.py` | sense–plan–act–reflect loop; writes all artefacts |
+| Evaluation protocol | `tools/protocol.py` | holdout split, CV scheme by data size, `LockedHoldout` (a second evaluation raises), bootstrap CIs |
+| Planner | `agents/planner.py` | dataset-aware plan; every step has a reason |
+| Plan → settings | `agents/plan_actions.py`, `tools/runtime_config.py` | each plan step is registered as executable or advisory; unknown steps raise |
+| Modelling | `tools/modelling.py` | preprocessing, model pools, SMOTE / SMOTENC / SMOTEN inside CV folds, ensembles |
+| Reflector | `agents/reflector.py` | overfitting, weak signal, imbalance bias and per-class failure checks on CV metrics |
+| Memory | `agents/memory.py` | SHA-256 dataset fingerprint; advisory hint about the previous CV winner |
+| Profiler | `tools/data_profiler.py` | column statistics, target inference, ID-like column detection |
 
-1. **Sense**: Load dataset, auto-detect delimiter, detect header presence, normalise missing markers, profile features, infer target
-2. **Plan**: Generate a conditional execution plan based on dataset characteristics
-3. **Act**: Build preprocessor, select and train models, evaluate performance
-4. **Reflect**: Analyse results, detect issues (overfitting, imbalance bias, weak signal)
-5. **Re-plan** (if needed): Modify strategy with different models and hyperparameters
+### Validation scheme (chosen from the development rows)
 
----
+| Development rows | Scheme |
+|---|---|
+| < 1,000 | repeated stratified 5-fold, 3 repeats |
+| ≤ 10,000 | stratified 5-fold |
+| ≤ 50,000 | stratified 3-fold |
+| > 50,000 | one stratified 80/20 split |
 
-## How to Run
+The number of folds never exceeds the size of the smallest class. Models are ranked by
+cross-validated balanced accuracy, with macro-F1 as the tie-break.
 
-### Setup
+## Quick start
 
 ```bash
-git clone <repository-url>
-cd ce888-agentic-data-scientist
-python3 -m venv venv
-source venv/bin/activate    # On Windows: .\venv\Scripts\activate
-pip install -r requirements.txt
+git clone https://github.com/barisgovercin/ce888-data-science-decision-making.git
+cd ce888-data-science-decision-making
+python3.12 -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -r requirements.txt                          # or requirements-dev.txt for tests
+
+python run_agent.py --data data/titanic.csv --target auto --no_memory
 ```
-
-### Basic Usage
-
-```bash
-# Fully autonomous (agent infers the target column)
-python run_agent.py --data data/your_dataset.csv --target auto
-
-# Specify target manually
-python run_agent.py --data data/your_dataset.csv --target column_name
-
-# With re-planning enabled
-python run_agent.py --data data/your_dataset.csv --target auto --max_replans 2
-```
-
-### Arguments
 
 | Argument | Default | Description |
-|----------|---------|-------------|
-| `--data` | required | Path to CSV dataset |
-| `--target` | required | Target column name or `auto` |
-| `--output_root` | `outputs` | Output directory |
-| `--seed` | `42` | Random seed |
-| `--test_size` | `0.2` | Test split fraction |
-| `--max_replans` | `1` | Maximum re-plan attempts |
-| `--quiet` | `False` | Suppress verbose logging |
+|---|---|---|
+| `--data` | required | path to a CSV file |
+| `--target` | required | target column, or `auto` |
+| `--output_root` | `outputs` | where the timestamped run folder is written |
+| `--seed` | `42` | seed for the split, CV and models |
+| `--test_size` | `0.2` | holdout fraction |
+| `--max_replans` | `1` | maximum re-planning rounds |
+| `--memory_path` | `agent_memory.json` | memory file (ignored by git) |
+| `--no_memory` | off | run without reading or writing memory |
+| `--quiet` | off | less logging |
 
-### Output
+Each run folder contains:
 
-Each run creates a timestamped folder in `outputs/` containing:
+- `run_summary.json`: seed, protocol, CV and holdout metrics, package versions and the
+  dataset's SHA-256;
+- `decision_trace.json`;
+- `metrics.json` (CV leaderboard and final holdout);
+- `plan.json`, `reflection.json` and `eda_summary.json`;
+- `report.md`;
+- a confusion matrix, a model comparison and, where available, a feature-importance plot.
 
-| File | Description |
-|------|-------------|
-| `report.md` | Human-readable summary with all results |
-| `eda_summary.json` | Dataset profile and characteristics |
-| `plan.json` | Execution plan with decision log |
-| `metrics.json` | All model metrics |
-| `reflection.json` | Agent's self-assessment |
-| `decision_trace.json` | Full chronological decision log |
-| `confusion_matrix.png` | Best model's confusion matrix |
-| `model_comparison.png` | Bar chart comparing all models |
-| `feature_importance.png` | Top feature importances (tree models) |
+## Results
 
----
+All figures are macro-F1 for seed 42, with the target inferred automatically (`--target auto`).
+The target column was identified correctly on all ten datasets in both protocols.
 
-## Robust Data Loading
+### A and B: original protocol (selection and reporting on the same split; optimistic)
 
-The agent handles real-world CSV quirks automatically:
+| Dataset | **A. Reported in the coursework README (April 2026)**: model | F1 | **B. Independently reproduced** (commit `9df59d4`, pinned environment): model | F1 |
+|---|---|---|---|---|
+| Example | LogisticRegression | 1.000 | LR | 1.000 |
+| Titanic | LogisticRegression | 0.813 | LR | 0.813 |
+| Wine Quality (red) | RF_Conservative (re-plan) | 0.310 → 0.385 | Ensemble (top 3, soft) | 0.394 |
+| Bank Marketing | LogisticRegression | 0.718 | LR | 0.718 |
+| Adult Income | LogisticRegression | 0.771 | LR | 0.771 |
+| Mushroom | KNN | 1.000 | KNN | 1.000 |
+| Credit Card Fraud | GB_Tuned (re-plan) | 0.548 → 0.598 | GB_Tuned | 0.598 |
+| Letter Recognition | ExtraTrees | 0.974 | ExtraTrees | 0.974 |
+| Ionosphere | ExtraTrees | 0.984 | ExtraTrees | 0.984 |
+| Dry Bean | SVC_RBF | 0.936 | SVC (RBF) | 0.936 |
 
-- **Delimiter detection**: `,`, `;`, `\t`, `|` — detected via `csv.Sniffer`
-- **Header detection**: inspects whether the first row matches the data type of subsequent rows; datasets without headers get auto-generated names (`col_0`, `col_1`, …)
-- **Non-standard NA markers**: `?`, `NA`, `N/A`, `null`, `unknown`, `-`, and variants
-- **Whitespace cleanup**: stripped from both column names and string values
-- **Encoding safety**: UTF-8 enforced on Windows terminals
+Column B reruns the submitted code unchanged ([`results/original_protocol/summary.csv`](results/original_protocol/summary.csv)).
+It matches the coursework README on nine datasets. On Wine Quality it selects a different final
+model, most likely because of library versions; the coursework environment was not recorded. B and
+C use the same seed-42 stratified 80/20 split (the same `train_test_split` call), so their holdout
+rows are identical.
 
----
+### C. Revised protocol (holdout sealed before profiling, scored once)
 
-## How Planning Works
+| Dataset | Rows | Holdout rows | Selected by CV | CV macro-F1 (± fold std) | **Holdout macro-F1** (95 % bootstrap CI) | Holdout balanced accuracy |
+|---|---|---|---|---|---|---|
+| Example | 20 | 4 | LR | 1.000 ± 0.000 | **1.000** (1.000–1.000) | 1.000 |
+| Titanic | 891 | 179 | HistGB | 0.814 ± 0.036 | **0.795** (0.729–0.854) | 0.789 |
+| Wine Quality (red) | 1,599 | 320 | Ensemble (top 3, soft) (1 re-plan) | 0.360 ± 0.023 | **0.361** (0.316–0.407) | 0.434 |
+| Bank Marketing | 45,211 | 9,043 | HistGB | 0.744 ± 0.002 | **0.744** (0.732–0.755) | 0.866 |
+| Adult Income | 32,561 | 6,513 | HistGB | 0.795 ± 0.002 | **0.796** (0.785–0.806) | 0.846 |
+| Mushroom | 8,124 | 1,625 | RF | 1.000 ± 0.000 | **1.000** (1.000–1.000) | 1.000 |
+| Credit Card Fraud | 284,807 | 56,962 | LR (1 re-plan) | 0.550 ± 0.000 | **0.551** (0.540–0.562) | 0.947 |
+| Letter Recognition | 20,000 | 4,000 | ExtraTrees | 0.967 ± 0.001 | **0.974** (0.969–0.979) | 0.974 |
+| Ionosphere | 351 | 71 | SVC (RBF) | 0.925 ± 0.029 | **0.953** (0.892–1.000) | 0.949 |
+| Dry Bean | 13,611 | 2,723 | SVC (RBF) | 0.942 ± 0.003 | **0.936** (0.928–0.945) | 0.937 |
 
-The planner (`agents/planner.py`) analyses the dataset profile and generates a conditional execution plan. Every decision is recorded with a reason.
+Source: [`results/summary.csv`](results/summary.csv). Per-run decision traces and metrics are in
+[`results/runs/`](results/runs). Credit Card Fraud has more than 50,000 development rows, so it
+uses a single validation split; its "fold std" is therefore 0.
 
-### Signals Used for Planning
+**Reading the tables**
 
-| Signal | How It Is Measured | Planning Action |
-|--------|-------------------|-----------------|
-| Dataset size | Row count thresholds | Small: add CV, prefer simple models. Large: skip expensive models (SVC) |
-| Class imbalance | max_class / min_class ratio | High (≥3): class_weight='balanced'. Severe (≥10): add SMOTE |
-| Missing data | Per-column missing percentage | Low: simple imputation. High (>40%): drop column |
-| Feature cardinality | Unique values per categorical | High (>50 unique): flag for encoding strategy |
-| Dimensionality | Total column count | High (>80): add feature selection |
-| Memory hints | Previous best model for same fingerprint | Prioritise previously successful model |
+- A and B are not unbiased estimates. The model with the best holdout score was picked and that
+  same score was reported.
+- In C the holdout plays no part in any decision, and the scores move in both directions.
+  - On Ionosphere, CV picks SVC (holdout 0.953), whereas selecting on the holdout had picked
+    ExtraTrees (0.984).
+  - On Titanic, the revised preprocessing and CV choose HistGB (0.795) instead of LR (0.813).
+  - On Bank Marketing and Adult Income, HistGB, which replaced GradientBoosting, scores higher
+    than the original selection.
+- Models are ranked by cross-validated **balanced accuracy**, with macro-F1 as the tie-break. On
+  Credit Card Fraud (0.17 % fraud) this favours a class-weighted LR, which has high recall but
+  many false positives: holdout balanced accuracy 0.947, macro-F1 0.551. A precision–recall-based
+  selection metric would suit this dataset better; see [Limitations](#limitations).
+- Runtimes are recorded in both CSV files. They are indicative only: the two runs overlapped on
+  one Apple M4 Pro laptop. The revised run took about 7 minutes for all ten datasets.
 
-### Conditional Plan Examples
-
-**Small dataset with no issues:**
-```
-profile → build_preprocessor → select_models → use_cross_validation → train → evaluate → reflect → report
-```
-
-**Large dataset with severe imbalance:**
-```
-profile → build_preprocessor → select_models → apply_smote → apply_class_weights → train → evaluate → reflect → report
-```
-
-**Dataset with high missingness and high cardinality:**
-```
-profile → drop_high_missing_columns → impute_moderate_missing → reduce_high_cardinality → build_preprocessor → select_models → train → evaluate → reflect → report
-```
-
----
-
-## How Reflection Works
-
-The reflector (`agents/reflector.py`) performs deep analysis after each training cycle:
-
-| Check | What It Detects | Action Triggered |
-|-------|----------------|------------------|
-| Baseline comparison | Best model barely beats DummyClassifier | Flag weak signal, suggest feature engineering |
-| F1 analysis | Macro F1 below acceptable threshold | Recommend replan if critical |
-| Overfitting detection | Train accuracy >> test accuracy, or complex model worse than simple | Suggest regularisation |
-| Model diversity | All models score within 0.02 of each other | Suggest fundamentally different approaches |
-| Imbalance bias | Accuracy >> balanced accuracy gap | Recommend SMOTE or threshold tuning |
-| Per-class analysis | Individual class F1 below floor | Targeted oversampling suggestion |
-
-### Re-planning
-
-When reflection identifies critical issues and F1 is below the threshold, the agent re-plans:
-
-1. **Different model pool**: Re-plan iterations use models with different hyperparameters (L1-regularised LR, conservative RF, tuned GB)
-2. **Ensemble**: Top-3 models combined into a VotingClassifier
-3. **Strategy escalation**: If class_weight alone was insufficient, SMOTE is added
-4. **Diminishing returns guard**: Stops after `max_replans` iterations
-5. **Adaptive SMOTE**: k_neighbors is adjusted based on minority class size; SMOTE is skipped gracefully when the smallest class has fewer than 2 samples
-
----
-
-## How Memory Works
-
-The memory system (`agents/memory.py`) provides persistent learning across runs:
-
-- **Dataset fingerprint**: Hash of shape + target + column names, used as a lookup key
-- **Run history**: Stores last 20 runs per fingerprint with full metrics
-- **Model win tracking**: Counts how many times each model was the best for a fingerprint
-- **Planner hints**: On subsequent runs, the planner can prioritise the historically best model
-
-Memory is stored in `agent_memory.json` and persists between sessions.
-
----
-
-## Target Inference
-
-When `--target auto` is used, the agent infers the target column using a multi-signal scoring system. Every column receives a score based on purely structural and statistical properties — no column names are hardcoded as exclusions.
-
-**Positive signals**: semantic keyword match in column name, binary column (+0.80), low cardinality, integer-coded values, last column position (+0.30), low missingness.
-
-**Negative signals**: high cardinality (ID-like), sequential pattern (auto-increment), long string values (names/descriptions), datetime-parseable, high missingness, constant values, high-precision floats.
-
-The full score breakdown is logged in the decision trace for transparency.
-
----
-
-## Tested Datasets
-
-The agent was evaluated on ten diverse classification datasets. In every case the target column was inferred correctly without any dataset-specific tuning.
-
-| Dataset | Rows | Cols | Imbalance | Key Challenge | Target | Best Model | F1 |
-|---------|------|------|-----------|---------------|--------|------------|-----|
-| Example | 20 | 6 | 1.0 | Tiny dataset | label ✓ | LogisticRegression | 1.000 |
-| Titanic | 891 | 12 | 1.6 | Missing data, high-cardinality cats | Survived ✓ | LogisticRegression | 0.813 |
-| Wine Quality | 1,599 | 12 | 68.1 | Severe multi-class imbalance | quality ✓ | RF_Conservative (replan) | 0.310 → 0.385 |
-| Bank Marketing | 45,211 | 17 | 7.5 | Large + imbalance + NA markers | y ✓ | LogisticRegression | 0.718 |
-| Adult Income | 32,561 | 15 | 3.2 | No header, `?` as NA | col_14 ✓ | LogisticRegression | 0.771 |
-| Mushroom | 8,124 | 23 | 1.1 | All-categorical, no header | col_0 ✓ | KNN | 1.000 |
-| Credit Card Fraud | 284,807 | 31 | 577.9 | Extreme imbalance, large | Class ✓ | GB_Tuned (replan) | 0.548 → 0.598 |
-| Letter Recognition | 20,000 | 17 | 1.1 | 26-class (A–Z), no header | col_0 ✓ | ExtraTrees | 0.974 |
-| Ionosphere | 351 | 35 | 1.8 | Small + high dimensionality | col_34 ✓ | ExtraTrees | 0.984 |
-| Dry Bean | 13,611 | 17 | 6.8 | High correlation, 7-class | Class ✓ | SVC_RBF | 0.936 |
-
----
-
-## Project Structure
-
-```
-ce888-agentic-data-scientist/
-├── run_agent.py                    # Entry point
-├── agentic_data_scientist.py       # Orchestrator (sense-plan-act-reflect loop)
-├── requirements.txt                # Dependencies
-├── README.md                       # This file
-├── conftest.py                     # pytest configuration
-├── agent_memory.json               # Persistent memory (auto-generated)
-│
-├── agents/
-│   ├── planner.py                  # Conditional, dataset-aware planning
-│   ├── reflector.py                # Deep performance analysis + replan logic
-│   └── memory.py                   # JSON-backed persistent memory
-│
-├── tools/
-│   ├── data_profiler.py            # Dataset profiling, target inference
-│   ├── modelling.py                # Preprocessing, model selection, training
-│   └── evaluation.py               # Metrics, plots, markdown reports
-│
-├── data/
-│   ├── README.md                   # Dataset documentation
-│   ├── example_dataset.csv         # Tiny sanity-check dataset (provided)
-│   ├── titanic.csv                 # Missing data test
-│   ├── winequality-red.csv         # Severe imbalance test
-│   ├── bank-full.csv               # Large dataset test
-│   ├── adult.csv                   # No-header + NA marker test
-│   ├── mushroom.csv                # All-categorical test
-│   ├── creditcard.csv              # Extreme imbalance test
-│   ├── letter.csv                  # 26-class multi-class test
-│   ├── ionosphere.csv              # Small + high-dim test
-│   └── drybean.csv                 # High-correlation + 7-class test
-│
-├── outputs/                        # Run outputs (timestamped subdirectories)
-├── report/
-│   └── REPORT.pdf                  # Technical report
-└── tests/
-    ├── test_data_profiler.py       # 15 tests
-    ├── test_planner.py             # 14 tests
-    ├── test_reflector.py           # 12 tests
-    ├── test_memory.py              # 9 tests
-    ├── test_modelling.py           # 16 tests
-    ├── test_evaluation.py          # 8 tests
-    ├── test_smoke_run.py           # 1 end-to-end test
-    └── sanity_check.py             # Basic sanity test
-```
-
----
-
-## Testing
+## Reproducing
 
 ```bash
-pytest tests/ --cov=agents --cov=tools --cov-report=term-missing
+pip install -r requirements-dev.txt
+python scripts/fetch_creditcard.py            # ~150 MB; verified by SHA-256 (not stored in git)
+python scripts/run_experiments.py --seeds 42  # revised protocol, all ten datasets -> results/
+pytest --cov                                  # tests and coverage
+ruff check .
 ```
 
-Current status: **77 tests, all passing, 86% coverage**.
+`scripts/run_original_protocol.py --original_root <checkout of 9df59d4>` reruns the April
+2026 code in the same environment. It writes `results/original_protocol/summary.csv`.
 
----
+## Tests
 
-## Dependencies
+```bash
+pytest --cov      # 117 passed; 93 % line coverage of agents/, tools/ and agentic_data_scientist.py
+ruff check .      # all checks passed
+```
 
-- Python 3.9+
-- pandas, numpy, scikit-learn, matplotlib
-- imbalanced-learn (for SMOTE support)
-- pytest, pytest-cov (for testing)
+The submitted version had 77 tests with 86 % coverage, and that coverage measured only `agents/`
+and `tools/`. The tests include `tests/test_leakage.py`, which checks that the holdout cannot
+influence any decision and is evaluated exactly once. Warnings about deprecated library APIs fail
+the test run. CI runs the same checks on GitHub Actions (Ubuntu, Python 3.12).
 
-All execution is fully offline — no APIs, no cloud services, no LLMs.
+## Limitations
+
+- **One split.** Results come from one holdout split (seed 42). With small datasets
+  (Ionosphere has a 71-row holdout, the example dataset 4 rows), the confidence intervals
+  are wide, and small differences between models are not meaningful.
+- **Heuristic target inference.** Target inference uses the whole file. It reads only column
+  structure and fits no model, but it can still pick the wrong column on unusual schemas.
+  Passing `--target` explicitly avoids this.
+- **Fixed rules.** The planner's rules and thresholds were hand-designed on the development
+  datasets listed below. They are not learned, and on very different data they may not
+  generalise.
+- **No hyper-parameter search.** Model pools are small and fixed: the first round uses
+  defaults, and re-plans try conservative variants.
+- **Large data gets cheaper validation.** From 15,000 development rows the agent skips SVC
+  and KNN. Above 50,000 rows it also validates on a single split instead of k-fold CV. Both
+  trade selection accuracy for runtime.
+- **Advisory memory.** Memory hints are advisory and are checked against the CV winner. They
+  never override the CV decision.
+- **Dense encoding.** Capped one-hot output is dense. Very wide categorical data could still
+  need sparse encoding.
+- **Selection metric for extreme imbalance.** Balanced accuracy is the selection metric for every
+  dataset. With extreme imbalance (Credit Card Fraud), it rewards recall at the cost of precision.
+  Choosing an average-precision or F1-based criterion from the imbalance profile would be a natural
+  next step. Any such change should be validated on new data, not on the holdout reported here.
+
+## Data
+
+The evaluation datasets are public (Kaggle and the UCI Machine Learning Repository); sources
+and licences are listed in [`data/README.md`](data/README.md). The credit card file is too
+large for git, so `scripts/fetch_creditcard.py` downloads it and checks its checksum. Some
+datasets (for example Adult Income and Bank Marketing) contain sensitive attributes such as
+age, sex and marital status. The agent optimises predictive scores only and does not check
+fairness, so its models should not be used for decisions about people without a separate
+fairness and impact assessment.
+
+## What changed in the December 2026 revision
+
+The full item-by-item comparison is in [`docs/methodology.md`](docs/methodology.md). The
+main changes:
+
+- **Evaluation leakage removed.** The original code profiled all rows and ranked models on
+  the test split. It also reflected on test metrics and re-planned from them. The holdout is
+  now split off first, sealed, and scored once after every decision has been made.
+  `tests/test_leakage.py` corrupts the holdout and checks that no decision changes.
+- **Planner flags are real.** Every plan step now changes what runs: feature selection,
+  regularisation, ID and missing-column dropping, capped one-hot encoding, repeated CV and
+  skipping expensive models. Steps that remain advisory are labelled as such.
+- **Preprocessing fixed.** SMOTE is no longer applied to one-hot columns or stacked on class
+  weights: SMOTE, SMOTENC or SMOTEN runs inside CV folds before encoding, as a re-planning
+  option. High-cardinality columns no longer explode into thousands of dense dummies.
+- **Portability and reproducibility.** Dependencies are pinned. The memory fingerprint is now
+  stable across processes; it previously used Python's salted `hash()`. Deprecated
+  `datetime.utcnow`, `SVC(probability=True)` and `LogisticRegression(C=...)` usage was
+  removed, as were pandas 3 string-dtype bugs in the profiler. Every run writes a
+  machine-readable summary.
+- **Original work preserved.** The coursework report is in [`report/`](report), the EDA
+  notebook in [`eda/`](eda) and the demo in [`demo/`](demo). Their figures describe the
+  April 2026 protocol.
