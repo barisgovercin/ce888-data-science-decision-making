@@ -11,28 +11,26 @@ Every decision before the final evaluation uses development data only;
 asserting that the decision trace does not change.
 """
 
+import io
 import os
 import sys
-import json
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 # ── Force UTF-8 stdout/stderr on Windows ──────────────────────────────
 # Prevents UnicodeEncodeError when logging characters like × or →
 # under the default cp1252 encoding used by some Windows shells.
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
-
-import pandas as pd
-import numpy as np
+    for _stream in (sys.stdout, sys.stderr):
+        if isinstance(_stream, io.TextIOWrapper):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
 
 import time
+
+import numpy as np
+import pandas as pd
 
 from agents.memory import JSONMemory
 from agents.plan_actions import plan_to_config
@@ -76,12 +74,12 @@ class AgenticDataScientist:
       6. Persists all artefacts and updates memory for future runs
     """
 
-    def __init__(self, memory_path: Optional[str] = "agent_memory.json", verbose: bool = True):
+    def __init__(self, memory_path: str | None = "agent_memory.json", verbose: bool = True):
         self.verbose = verbose
         self.memory = JSONMemory(memory_path)
-        self.ctx: Optional[RunContext] = None
-        self.state: Dict[str, Any] = {}
-        self.decision_log: List[Dict[str, str]] = []
+        self.ctx: RunContext | None = None
+        self.state: dict[str, Any] = {}
+        self.decision_log: list[dict[str, str]] = []
 
     # ── logging ───────────────────────────────────────────────────────
 
@@ -210,7 +208,7 @@ class AgenticDataScientist:
 
         # 1. Auto-detect delimiter
         try:
-            with open(path, "r", encoding="utf-8", errors="replace") as f:
+            with open(path, encoding="utf-8", errors="replace") as f:
                 sample = f.read(8192)
             dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
             detected_sep = dialect.delimiter
@@ -482,7 +480,9 @@ class AgenticDataScientist:
     def _write_artefacts(self, *, df, fp, profile, plan, leaderboard, chosen, final, fitted,
                          reflections, split, holdout, validation_scheme, iterations,
                          target_inferred, runtime) -> None:
-        out = self.ctx.output_dir
+        ctx = self.ctx
+        assert ctx is not None, "run() sets the context before writing artefacts"
+        out = ctx.output_dir
         board = [_public_metrics(r["metrics"]) for r in leaderboard]
         protocol_info = {
             "n_rows_total": int(df.shape[0]),
@@ -505,21 +505,21 @@ class AgenticDataScientist:
                   {"final": reflections[-1], "history": reflections})
         paths = write_final_artefacts(final, board, fitted, out)
         write_markdown_report(
-            out_path=os.path.join(out, "report.md"), ctx=self.ctx, fingerprint=fp,
+            out_path=os.path.join(out, "report.md"), ctx=ctx, fingerprint=fp,
             dataset_profile=profile, plan=plan, leaderboard=board,
             selected={"model": chosen["name"], "iteration": chosen["iteration"]},
             final=final, reflection=reflections[-1], protocol=protocol_info)
         holdout_keys = ("accuracy", "balanced_accuracy", "f1_macro", "precision_macro",
                         "recall_macro", "n", "ci95", "per_class")
         save_json(os.path.join(out, "run_summary.json"), {
-            "run_id": self.ctx.run_id,
-            "dataset": self.ctx.data_path,
-            "dataset_sha256": file_sha256(self.ctx.data_path),
-            "target": self.ctx.target,
+            "run_id": ctx.run_id,
+            "dataset": ctx.data_path,
+            "dataset_sha256": file_sha256(ctx.data_path),
+            "target": ctx.target,
             "target_inferred": target_inferred,
-            "seed": self.ctx.seed,
-            "test_size": self.ctx.test_size,
-            "max_replans": self.ctx.max_replans,
+            "seed": ctx.seed,
+            "test_size": ctx.test_size,
+            "max_replans": ctx.max_replans,
             **protocol_info,
             "iterations": iterations,
             "replans": self.state["replan_count"],

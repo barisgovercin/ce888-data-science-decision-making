@@ -11,10 +11,9 @@ Enhancements over the skeleton:
 
 import hashlib
 import warnings
-from typing import Any, Dict, List, Optional, Tuple
-import pandas as pd
-import numpy as np
+from typing import Any
 
+import pandas as pd
 
 # ── target inference ──────────────────────────────────────────────────
 #
@@ -139,14 +138,14 @@ def _score_column(
     n_rows: int,
     n_cols: int,
     col_index: int,
-) -> Tuple[float, Dict[str, float]]:
+) -> tuple[float, dict[str, float]]:
     """
     Score a single column for target-likelihood.
 
     Returns (total_score, breakdown_dict).
     All sub-scores are additive.  Penalties are negative.
     """
-    breakdown: Dict[str, float] = {}
+    breakdown: dict[str, float] = {}
     n_unique = series.nunique(dropna=True)
     unique_ratio = n_unique / max(n_rows, 1)
     missing_pct = series.isna().mean()
@@ -244,7 +243,7 @@ def _score_column(
     return total, breakdown
 
 
-def infer_target_column(df: pd.DataFrame) -> Optional[str]:
+def infer_target_column(df: pd.DataFrame) -> str | None:
     """
     Dataset-agnostic target inference via multi-signal scoring.
 
@@ -256,7 +255,7 @@ def infer_target_column(df: pd.DataFrame) -> Optional[str]:
     The full score breakdown is logged for transparency.
     """
     n_rows, n_cols = df.shape
-    results: List[Tuple[str, float, Dict[str, float]]] = []
+    results: list[tuple[str, float, dict[str, float]]] = []
 
     for idx, col in enumerate(df.columns):
         score, breakdown = _score_column(col, df[col], n_rows, n_cols, idx)
@@ -266,7 +265,7 @@ def infer_target_column(df: pd.DataFrame) -> Optional[str]:
     results.sort(key=lambda x: x[1], reverse=True)
 
     # Debug-friendly: store the scoreboard on the function for inspection
-    infer_target_column._last_scoreboard = results
+    setattr(infer_target_column, "_last_scoreboard", results)  # noqa: B010
 
     if not results or results[0][1] <= 0:
         return None
@@ -299,9 +298,9 @@ def dataset_fingerprint(df: pd.DataFrame, target: str) -> str:
 
 def _find_high_correlations(
     df: pd.DataFrame,
-    numeric_cols: List[str],
+    numeric_cols: list[str],
     threshold: float = 0.90,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Return pairs of numeric columns with correlation above threshold."""
     if len(numeric_cols) < 2:
         return []
@@ -328,10 +327,10 @@ def _find_high_correlations(
 
 def _detect_outlier_columns(
     df: pd.DataFrame,
-    numeric_cols: List[str],
+    numeric_cols: list[str],
     iqr_factor: float = 1.5,
     outlier_pct_threshold: float = 5.0,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Flag numeric columns where outlier percentage exceeds threshold."""
     flagged = []
     for col in numeric_cols:
@@ -354,7 +353,7 @@ def _detect_outlier_columns(
 
 # ── main profiler ─────────────────────────────────────────────────────
 
-def profile_dataset(df: pd.DataFrame, target: str) -> Dict[str, Any]:
+def profile_dataset(df: pd.DataFrame, target: str) -> dict[str, Any]:
     """
     Produce a comprehensive dataset profile.
 
@@ -374,7 +373,7 @@ def profile_dataset(df: pd.DataFrame, target: str) -> Dict[str, Any]:
         raise ValueError(f"Target column '{target}' not found in dataset columns.")
 
     y = df[target]
-    profile: Dict[str, Any] = {}
+    profile: dict[str, Any] = {}
 
     # Shape
     profile["shape"] = {"rows": int(df.shape[0]), "cols": int(df.shape[1])}
@@ -401,7 +400,7 @@ def profile_dataset(df: pd.DataFrame, target: str) -> Dict[str, Any]:
     }
 
     # Notes
-    notes: List[str] = []
+    notes: list[str] = []
     rows = profile["shape"]["rows"]
     cols = profile["shape"]["cols"]
 

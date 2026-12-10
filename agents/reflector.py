@@ -15,8 +15,7 @@ planner can act on it during re-planning, and the final report can
 present it clearly.
 """
 
-from typing import Any, Dict, List, Tuple
-import numpy as np
+from typing import Any
 
 # ── thresholds ────────────────────────────────────────────────────────
 MIN_IMPROVEMENT_OVER_BASELINE = 0.05   # balanced accuracy above Dummy
@@ -31,10 +30,11 @@ PER_CLASS_F1_FLOOR            = 0.40   # flag classes below this
 
 def _baseline_comparison(
     best_ba: float,
-    all_metrics: List[Dict[str, Any]],
-) -> Tuple[List[str], List[str]]:
+    all_metrics: list[dict[str, Any]],
+) -> tuple[list[str], list[str]]:
     """Compare best model against the Dummy baseline."""
-    issues, suggestions = [], []
+    issues: list[str] = []
+    suggestions: list[str] = []
 
     dummy = next((m for m in all_metrics if "Dummy" in m.get("model", "")), None)
     if dummy is None:
@@ -65,9 +65,10 @@ def _baseline_comparison(
     return issues, suggestions
 
 
-def _f1_analysis(f1_macro: float) -> Tuple[List[str], List[str]]:
+def _f1_analysis(f1_macro: float) -> tuple[list[str], list[str]]:
     """Flag low macro-F1 scores with context-aware suggestions."""
-    issues, suggestions = [], []
+    issues: list[str] = []
+    suggestions: list[str] = []
 
     if f1_macro < ACCEPTABLE_F1_THRESHOLD:
         issues.append(
@@ -93,15 +94,16 @@ def _f1_analysis(f1_macro: float) -> Tuple[List[str], List[str]]:
 
 
 def _overfitting_check(
-    evaluation: Dict[str, Any],
-    all_metrics: List[Dict[str, Any]],
-) -> Tuple[List[str], List[str]]:
+    evaluation: dict[str, Any],
+    all_metrics: list[dict[str, Any]],
+) -> tuple[list[str], list[str]]:
     """
     Detect overfitting by comparing in-fold training accuracy with
     cross-validated (out-of-fold) accuracy on development data.
     Also flags when complex models don't beat simple ones.
     """
-    issues, suggestions = [], []
+    issues: list[str] = []
+    suggestions: list[str] = []
 
     train_acc = evaluation.get("train_accuracy")
     val_acc = float(evaluation.get("accuracy", 0.0))
@@ -144,13 +146,14 @@ def _overfitting_check(
 
 
 def _model_diversity_check(
-    all_metrics: List[Dict[str, Any]],
-) -> Tuple[List[str], List[str]]:
+    all_metrics: list[dict[str, Any]],
+) -> tuple[list[str], list[str]]:
     """
     Flag when all candidate models produce nearly identical scores,
     suggesting the pipeline hit a ceiling or the task is trivial.
     """
-    issues, suggestions = [], []
+    issues: list[str] = []
+    suggestions: list[str] = []
 
     # Exclude Dummy from diversity check
     real = [m for m in all_metrics if "Dummy" not in m.get("model", "")]
@@ -174,11 +177,12 @@ def _model_diversity_check(
 
 
 def _imbalance_analysis(
-    dataset_profile: Dict[str, Any],
-    evaluation: Dict[str, Any],
-) -> Tuple[List[str], List[str]]:
+    dataset_profile: dict[str, Any],
+    evaluation: dict[str, Any],
+) -> tuple[list[str], list[str]]:
     """Imbalance-specific diagnostics."""
-    issues, suggestions = [], []
+    issues: list[str] = []
+    suggestions: list[str] = []
 
     imb = float(dataset_profile.get("imbalance_ratio") or 1.0)
     if imb < 3.0:
@@ -205,13 +209,14 @@ def _imbalance_analysis(
 
 
 def _per_class_analysis(
-    evaluation: Dict[str, Any],
-) -> Tuple[List[str], List[str]]:
+    evaluation: dict[str, Any],
+) -> tuple[list[str], list[str]]:
     """
     Check per-class F1 scores if available.
     Flag classes that fall below the floor.
     """
-    issues, suggestions = [], []
+    issues: list[str] = []
+    suggestions: list[str] = []
 
     per_class = evaluation.get("per_class_f1")
     if not per_class:
@@ -239,10 +244,10 @@ def _per_class_analysis(
 # ── main entry point ──────────────────────────────────────────────────
 
 def reflect(
-    dataset_profile: Dict[str, Any],
-    evaluation: Dict[str, Any],
-    all_metrics: List[Dict[str, Any]],
-) -> Dict[str, Any]:
+    dataset_profile: dict[str, Any],
+    evaluation: dict[str, Any],
+    all_metrics: list[dict[str, Any]],
+) -> dict[str, Any]:
     """
     Perform deep reflection on model training results.
 
@@ -265,8 +270,8 @@ def reflect(
     bal_acc = float(evaluation.get("balanced_accuracy", 0.0))
     f1_macro = float(evaluation.get("f1_macro", 0.0))
 
-    all_issues: List[str] = []
-    all_suggestions: List[str] = []
+    all_issues: list[str] = []
+    all_suggestions: list[str] = []
 
     # Run all analysis modules
     for analyser in [
@@ -318,7 +323,7 @@ def reflect(
     }
 
 
-def should_replan(reflection: Dict[str, Any]) -> bool:
+def should_replan(reflection: dict[str, Any]) -> bool:
     """
     Decide whether to trigger re-planning.
 
@@ -329,10 +334,10 @@ def should_replan(reflection: Dict[str, Any]) -> bool:
 
 
 def apply_replan_strategy(
-    plan: List[str],
-    dataset_profile: Dict[str, Any],
-    reflection: Dict[str, Any],
-) -> Tuple[List[str], Dict[str, Any]]:
+    plan: list[str],
+    dataset_profile: dict[str, Any],
+    reflection: dict[str, Any],
+) -> tuple[list[str], dict[str, Any]]:
     """
     Modify plan and profile based on reflection findings.
 

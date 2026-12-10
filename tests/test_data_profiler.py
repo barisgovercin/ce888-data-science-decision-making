@@ -1,15 +1,14 @@
 """Tests for tools/data_profiler.py"""
-import pandas as pd
 import numpy as np
+import pandas as pd
 import pytest
 
 from tools.data_profiler import (
+    dataset_fingerprint,
     infer_target_column,
     is_classification_target,
-    dataset_fingerprint,
     profile_dataset,
 )
-
 
 # ── target inference ──────────────────────────────────────────────────
 
@@ -174,8 +173,8 @@ def test_id_like_detection_never_flags_float_features():
 def test_string_dtype_columns_get_text_and_datetime_penalties():
     """pandas 3 stores text as 'str', not 'object'; penalties must still apply."""
     from tools.data_profiler import _avg_string_length, _looks_like_datetime
-    text = pd.Series(["a fairly long free-text description number %d" % i for i in range(50)],
+    text = pd.Series([f"a fairly long free-text description number {i}" for i in range(50)],
                      dtype="str")
-    dates = pd.Series(["2024-01-%02d" % (i % 28 + 1) for i in range(50)], dtype="str")
+    dates = pd.Series([f"2024-01-{i % 28 + 1:02d}" for i in range(50)], dtype="str")
     assert _avg_string_length(text) > 30
     assert _looks_like_datetime(dates)

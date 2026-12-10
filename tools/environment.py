@@ -12,7 +12,7 @@ PACKAGES = ("numpy", "pandas", "scikit-learn", "scipy", "imbalanced-learn", "mat
 
 
 def environment_info() -> dict[str, Any]:
-    versions = {}
+    versions: dict[str, str | None] = {}
     for name in PACKAGES:
         try:
             versions[name] = metadata.version(name)

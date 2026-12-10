@@ -30,3 +30,6 @@ coverage.xml
 htmlcov/
 .pytest_cache/
 .ruff_cache/
+
+# Large datasets fetched by scripts/
+data/creditcard.csv

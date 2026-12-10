@@ -1,7 +1,6 @@
 """Tests for agents/reflector.py"""
-import pytest
 
-from agents.reflector import reflect, should_replan, apply_replan_strategy
+from agents.reflector import apply_replan_strategy, reflect, should_replan
 
 
 def _profile(**overrides):

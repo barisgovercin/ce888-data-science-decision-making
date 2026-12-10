@@ -14,7 +14,7 @@ Every decision is recorded with a human-readable *reason* so the agent
 can explain its own behaviour during the demo.
 """
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # ── thresholds (single place to tune) ─────────────────────────────────
 SMALL_ROWS          = 1000
@@ -39,7 +39,7 @@ def _dataset_size_tag(rows: int) -> str:
     return "large"
 
 
-def _missing_severity(missing_pct: Dict[str, float]) -> Tuple[str, List[str], List[str]]:
+def _missing_severity(missing_pct: dict[str, float]) -> tuple[str, list[str], list[str]]:
     """
     Return (severity_tag, high_missing_cols, moderate_missing_cols).
     missing_pct values are expected as percentages 0-100.
@@ -56,7 +56,7 @@ def _missing_severity(missing_pct: Dict[str, float]) -> Tuple[str, List[str], Li
     return "none", high, moderate
 
 
-def _high_cardinality_cats(profile: Dict[str, Any]) -> List[str]:
+def _high_cardinality_cats(profile: dict[str, Any]) -> list[str]:
     """Return categorical columns with more unique values than threshold."""
     cat_cols = profile.get("feature_types", {}).get("categorical", [])
     n_unique = profile.get("n_unique_by_col", {})
@@ -75,7 +75,7 @@ def _imbalance_tag(ratio: float) -> str:
 
 # ── plan step builders ────────────────────────────────────────────────
 
-def _base_plan() -> List[str]:
+def _base_plan() -> list[str]:
     """Minimal pipeline that always runs."""
     return [
         "profile_dataset",
@@ -88,8 +88,8 @@ def _base_plan() -> List[str]:
     ]
 
 
-def _add_missing_strategy(plan: List[str], severity: str,
-                           high_cols: List[str], decisions: List[Dict]) -> List[str]:
+def _add_missing_strategy(plan: list[str], severity: str,
+                           high_cols: list[str], decisions: list[dict]) -> list[str]:
     """Insert missing-data handling steps before preprocessing."""
     idx = plan.index("build_preprocessor")
 
@@ -121,8 +121,8 @@ def _add_missing_strategy(plan: List[str], severity: str,
     return plan
 
 
-def _add_imbalance_strategy(plan: List[str], tag: str,
-                             decisions: List[Dict]) -> List[str]:
+def _add_imbalance_strategy(plan: list[str], tag: str,
+                             decisions: list[dict]) -> list[str]:
     """Insert class-balancing step when imbalance is detected."""
     idx = plan.index("train_models")
 
@@ -144,8 +144,8 @@ def _add_imbalance_strategy(plan: List[str], tag: str,
     return plan
 
 
-def _add_cardinality_strategy(plan: List[str], high_card: List[str],
-                               decisions: List[Dict]) -> List[str]:
+def _add_cardinality_strategy(plan: list[str], high_card: list[str],
+                               decisions: list[dict]) -> list[str]:
     """Handle high-cardinality categorical features."""
     if not high_card:
         return plan
@@ -160,8 +160,8 @@ def _add_cardinality_strategy(plan: List[str], high_card: List[str],
     return plan
 
 
-def _add_dimensionality_strategy(plan: List[str], n_cols: int,
-                                  decisions: List[Dict]) -> List[str]:
+def _add_dimensionality_strategy(plan: list[str], n_cols: int,
+                                  decisions: list[dict]) -> list[str]:
     """Add feature-selection when column count is high."""
     if n_cols <= HIGH_DIMENSIONALITY:
         return plan
@@ -176,8 +176,8 @@ def _add_dimensionality_strategy(plan: List[str], n_cols: int,
     return plan
 
 
-def _add_size_strategy(plan: List[str], size_tag: str,
-                        decisions: List[Dict]) -> List[str]:
+def _add_size_strategy(plan: list[str], size_tag: str,
+                        decisions: list[dict]) -> list[str]:
     """Adapt model selection and validation to dataset size."""
     if size_tag == "small":
         idx = plan.index("train_models")
@@ -198,8 +198,8 @@ def _add_size_strategy(plan: List[str], size_tag: str,
     return plan
 
 
-def _add_id_strategy(plan: List[str], profile: Dict[str, Any],
-                     decisions: List[Dict]) -> List[str]:
+def _add_id_strategy(plan: list[str], profile: dict[str, Any],
+                     decisions: list[dict]) -> list[str]:
     """Exclude identifier-like columns (row ids, unique names) from the features."""
     id_like = profile.get("id_like_columns", [])
     if not id_like:
@@ -214,8 +214,8 @@ def _add_id_strategy(plan: List[str], profile: Dict[str, Any],
     return plan
 
 
-def _add_memory_hints(plan: List[str], memory_hint: Optional[Dict],
-                       decisions: List[Dict]) -> List[str]:
+def _add_memory_hints(plan: list[str], memory_hint: dict | None,
+                       decisions: list[dict]) -> list[str]:
     """Use previous run memory to guide model prioritisation."""
     if not memory_hint:
         return plan
@@ -236,9 +236,9 @@ def _add_memory_hints(plan: List[str], memory_hint: Optional[Dict],
 # ── main entry point ──────────────────────────────────────────────────
 
 def create_plan(
-    dataset_profile: Dict[str, Any],
-    memory_hint: Optional[Dict[str, Any]] = None,
-) -> List[str]:
+    dataset_profile: dict[str, Any],
+    memory_hint: dict[str, Any] | None = None,
+) -> list[str]:
     """
     Generate a conditional, dataset-aware execution plan.
 
@@ -270,7 +270,7 @@ def create_plan(
 
     # Start with base plan and a decision log
     plan = _base_plan()
-    decisions: List[Dict[str, str]] = []
+    decisions: list[dict[str, str]] = []
 
     decisions.append({
         "step": "initial_assessment",
@@ -297,11 +297,11 @@ def create_plan(
 # ── replan support ────────────────────────────────────────────────────
 
 def create_replan(
-    original_plan: List[str],
-    dataset_profile: Dict[str, Any],
-    reflection: Dict[str, Any],
+    original_plan: list[str],
+    dataset_profile: dict[str, Any],
+    reflection: dict[str, Any],
     attempt: int,
-) -> List[str]:
+) -> list[str]:
     """
     Generate a modified plan after a reflection cycle.
 

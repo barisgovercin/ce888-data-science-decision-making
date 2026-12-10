@@ -15,8 +15,8 @@ Enhancements:
 import json
 import os
 import shutil
-from typing import Any, Dict, List, Optional
 from datetime import UTC, datetime
+from typing import Any
 
 
 def now_iso() -> str:
@@ -41,17 +41,17 @@ class JSONMemory:
         }
     """
 
-    def __init__(self, path: Optional[str] = "agent_memory.json"):
+    def __init__(self, path: str | None = "agent_memory.json"):
         """``path=None`` keeps memory in-process only (nothing is written)."""
         self.path = path
-        self.data: Dict[str, Any] = {"datasets": {}, "notes": []}
+        self.data: dict[str, Any] = {"datasets": {}, "notes": []}
         self._load()
 
     def _load(self) -> None:
         if self.path is None or not os.path.exists(self.path):
             return
         try:
-            with open(self.path, "r", encoding="utf-8") as f:
+            with open(self.path, encoding="utf-8") as f:
                 self.data = json.load(f)
         except Exception:
             backup = self.path + ".bak"
@@ -67,7 +67,7 @@ class JSONMemory:
         with open(self.path, "w", encoding="utf-8") as f:
             json.dump(self.data, f, indent=2, ensure_ascii=False)
 
-    def get_dataset_record(self, fingerprint: str) -> Optional[Dict[str, Any]]:
+    def get_dataset_record(self, fingerprint: str) -> dict[str, Any] | None:
         """Return the current (latest) record for a fingerprint, or None."""
         entry = self.data.get("datasets", {}).get(fingerprint)
         if entry is None:
@@ -77,17 +77,17 @@ class JSONMemory:
             return entry["current"]
         return entry
 
-    def get_run_history(self, fingerprint: str) -> List[Dict[str, Any]]:
+    def get_run_history(self, fingerprint: str) -> list[dict[str, Any]]:
         """Return full run history for a fingerprint."""
         entry = self.data.get("datasets", {}).get(fingerprint, {})
         return entry.get("history", [])
 
-    def get_model_wins(self, fingerprint: str) -> Dict[str, int]:
+    def get_model_wins(self, fingerprint: str) -> dict[str, int]:
         """Return model win counts for a fingerprint."""
         entry = self.data.get("datasets", {}).get(fingerprint, {})
         return entry.get("model_wins", {})
 
-    def upsert_dataset_record(self, fingerprint: str, record: Dict[str, Any]) -> None:
+    def upsert_dataset_record(self, fingerprint: str, record: dict[str, Any]) -> None:
         """
         Update the record for a fingerprint.
 
@@ -132,7 +132,7 @@ class JSONMemory:
         self.data.setdefault("notes", []).append({"ts": now_iso(), "msg": msg})
         self.save()
 
-    def get_best_model_hint(self, fingerprint: str) -> Optional[str]:
+    def get_best_model_hint(self, fingerprint: str) -> str | None:
         """
         Return the model that has won most often for this fingerprint.
         Used by the planner to prioritise model selection.
@@ -140,9 +140,9 @@ class JSONMemory:
         wins = self.get_model_wins(fingerprint)
         if not wins:
             return None
-        return max(wins, key=wins.get)
+        return max(wins, key=lambda name: wins[name])
 
-    def summary(self) -> Dict[str, Any]:
+    def summary(self) -> dict[str, Any]:
         """Return a quick overview of what's in memory."""
         datasets = self.data.get("datasets", {})
         return {

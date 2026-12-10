@@ -1,6 +1,5 @@
 """Tests for agents/memory.py"""
 import os
-import json
 import tempfile
 
 import pytest
