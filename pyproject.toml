@@ -37,7 +37,7 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["agents", "tools", "agentic_data_scientist", "run_agent"]
+source = ["agents", "tools", "agentic_data_scientist"]
 branch = false
 
 [tool.coverage.report]

@@ -1,3 +1,11 @@
+> **Note (December 2026).** This is the technical report submitted for CE888 in
+> April 2026, kept unchanged below as a record of the coursework. In that version
+> models were ranked, reflected on and reported using the same holdout split, so its
+> scores are optimistic; several planner steps it describes were symbolic only, and
+> the test/coverage figures refer to that version. See
+> [`docs/methodology.md`](../docs/methodology.md) and the main
+> [README](../README.md) for the revised protocol and re-run results.
+
 # Offline Agentic Data Scientist — Technical Report
 
 **Student:** Muhammed Baris Govercin  
