@@ -1,0 +1,198 @@
+{
+  "protocol": {
+    "n_rows_total": 32561,
+    "n_dev": 26048,
+    "n_holdout": 6513,
+    "n_dropped_missing_target": 0,
+    "stratified_split": true,
+    "validation_scheme": "stratified 3-fold CV",
+    "selection_metric": "cross-validated balanced accuracy (tie-break: macro-F1)"
+  },
+  "selection": {
+    "leaderboard": [
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.8295454009826023,
+        "accuracy_std": 0.002636426962291272,
+        "balanced_accuracy": 0.8418590136782881,
+        "balanced_accuracy_std": 0.0006544715646829169,
+        "f1_macro": 0.7945732706917746,
+        "f1_macro_std": 0.002137153667597482,
+        "precision_macro": 0.7760473517005618,
+        "precision_macro_std": 0.0019317744913659692,
+        "recall_macro": 0.8418590136782881,
+        "recall_macro_std": 0.0006544715646829169,
+        "train_accuracy": 0.8416001308393778,
+        "per_class_f1": {
+          "<=50K": 0.8793,
+          ">50K": 0.7098
+        },
+        "model": "HistGradientBoosting",
+        "iteration": 1
+      },
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.8093905635233242,
+        "accuracy_std": 0.003882025851422538,
+        "balanced_accuracy": 0.8215644360817541,
+        "balanced_accuracy_std": 0.004162584008415787,
+        "f1_macro": 0.7725714424818154,
+        "f1_macro_std": 0.004125019067870683,
+        "precision_macro": 0.756205205518565,
+        "precision_macro_std": 0.0036726510217617594,
+        "recall_macro": 0.8215644360817541,
+        "recall_macro_std": 0.004162584008415787,
+        "train_accuracy": 0.8105229179095761,
+        "per_class_f1": {
+          "<=50K": 0.8641,
+          ">50K": 0.6811
+        },
+        "model": "LogisticRegression",
+        "iteration": 1
+      },
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.7893887477968997,
+        "accuracy_std": 0.0015616976022314844,
+        "balanced_accuracy": 0.8179692135848281,
+        "balanced_accuracy_std": 0.00491816510029891,
+        "f1_macro": 0.756191255531955,
+        "f1_macro_std": 0.0005201066950349378,
+        "precision_macro": 0.7443758067186886,
+        "precision_macro_std": 0.001544087507804859,
+        "recall_macro": 0.8179692135848281,
+        "recall_macro_std": 0.00491816510029891,
+        "train_accuracy": 0.7995624671424517,
+        "per_class_f1": {
+          "<=50K": 0.8461,
+          ">50K": 0.6663
+        },
+        "model": "DecisionTree",
+        "iteration": 1
+      },
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.840026131709728,
+        "accuracy_std": 0.0006097916155824467,
+        "balanced_accuracy": 0.805332852410006,
+        "balanced_accuracy_std": 0.003380629302521348,
+        "f1_macro": 0.7909756504151968,
+        "f1_macro_std": 0.0016066100665336534,
+        "precision_macro": 0.7801389397490945,
+        "precision_macro_std": 0.0008022135456411476,
+        "recall_macro": 0.805332852410006,
+        "recall_macro_std": 0.003380629302521348,
+        "train_accuracy": 0.9959881705143676,
+        "per_class_f1": {
+          "<=50K": 0.8922,
+          ">50K": 0.6897
+        },
+        "model": "RandomForest",
+        "iteration": 1
+      },
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.8280482491182314,
+        "accuracy_std": 0.0009010180168841895,
+        "balanced_accuracy": 0.7471034255556673,
+        "balanced_accuracy_std": 0.005214225610308152,
+        "f1_macro": 0.7559505489858216,
+        "f1_macro_std": 0.003414833208898225,
+        "precision_macro": 0.7670373118779304,
+        "precision_macro_std": 0.0005900383534749365,
+        "recall_macro": 0.7471034255556673,
+        "recall_macro_std": 0.005214225610308152,
+        "train_accuracy": 0.9999616097050348,
+        "per_class_f1": {
+          "<=50K": 0.8886,
+          ">50K": 0.6234
+        },
+        "model": "ExtraTrees",
+        "iteration": 1
+      },
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.7591753678404659,
+        "accuracy_std": 1.3075496638885686e-05,
+        "balanced_accuracy": 0.5,
+        "balanced_accuracy_std": 0.0,
+        "f1_macro": 0.4315518405178506,
+        "f1_macro_std": 4.225150715150067e-06,
+        "precision_macro": 0.37958768392023295,
+        "precision_macro_std": 6.537748319442843e-06,
+        "recall_macro": 0.5,
+        "recall_macro_std": 0.0,
+        "train_accuracy": 0.7591753683729031,
+        "per_class_f1": {
+          "<=50K": 0.8631,
+          ">50K": 0.0
+        },
+        "model": "DummyMostFrequent",
+        "iteration": 1
+      }
+    ],
+    "selected_model": "HistGradientBoosting",
+    "selected_iteration": 1
+  },
+  "final_holdout": {
+    "model": "HistGradientBoosting",
+    "evaluation": "holdout",
+    "n": 6513,
+    "accuracy": 0.8300322432058959,
+    "balanced_accuracy": 0.84625781556303,
+    "f1_macro": 0.7961894367826188,
+    "precision_macro": 0.7775675045866666,
+    "recall_macro": 0.84625781556303,
+    "per_class": {
+      "<=50K": {
+        "precision": 0.9545,
+        "recall": 0.815,
+        "f1": 0.8792,
+        "support": 4945
+      },
+      ">50K": {
+        "precision": 0.6006,
+        "recall": 0.8776,
+        "f1": 0.7131,
+        "support": 1568
+      }
+    },
+    "per_class_f1": {
+      "<=50K": 0.8792,
+      ">50K": 0.7131
+    },
+    "confusion_matrix": {
+      "labels": [
+        "<=50K",
+        ">50K"
+      ],
+      "matrix": [
+        [
+          4030,
+          915
+        ],
+        [
+          192,
+          1376
+        ]
+      ]
+    },
+    "ci95": {
+      "f1_macro": [
+        0.7854362850259741,
+        0.8062974444803571
+      ],
+      "balanced_accuracy": [
+        0.8360844828666041,
+        0.8556250098508846
+      ]
+    },
+    "ci_method": "percentile bootstrap, 1000 resamples, seed 42"
+  }
+}
