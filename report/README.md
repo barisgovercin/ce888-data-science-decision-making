@@ -1,5 +1,6 @@
 > **Note (December 2026).** This is the technical report submitted for CE888 in
-> April 2026, kept unchanged below as a record of the coursework. In that version
+> April 2026, kept unchanged below (apart from removing the author's registration
+> number) as a record of the coursework. In that version
 > models were ranked, reflected on and reported using the same holdout split, so its
 > scores are optimistic; several planner steps it describes were symbolic only, and
 > the test/coverage figures refer to that version. See
@@ -9,7 +10,6 @@
 # Offline Agentic Data Scientist — Technical Report
 
 **Student:** Muhammed Baris Govercin  
-**Registration No:** 2501385  
 **Module:** CE888 — Data Science and Decision Making  
 **University of Essex — April 2026**
 

@@ -3,7 +3,7 @@
 [![tests](https://github.com/barisgovercin/ce888-data-science-decision-making/actions/workflows/tests.yml/badge.svg)](https://github.com/barisgovercin/ce888-data-science-decision-making/actions/workflows/tests.yml)
 
 **Module:** CE888 Data Science and Decision Making, University of Essex (2025/26; submitted April 2026)
-**Author:** Muhammed Baris Govercin · **Registration No:** 2501385
+**Author:** Muhammed Baris Govercin
 **Revised:** December 2026. The evaluation protocol was rebuilt to remove test-set leakage; see [What changed](#what-changed-in-the-december-2026-revision).
 
 The agent runs classification end to end on a CSV file it has not seen before, with no
