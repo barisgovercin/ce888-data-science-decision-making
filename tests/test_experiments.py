@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from tools.experiments import DATASETS, DatasetSpec, run_experiments
+from tools.experiments import DATASETS, DatasetSpec, run_experiments, summarise_seeds
 
 
 def _csv(path):
@@ -40,3 +40,24 @@ def test_run_experiments_writes_summaries_and_handles_missing_files(tmp_path):
     run_dir = tmp_path / "results" / "runs" / "toy_seed0"
     assert (run_dir / "run_summary.json").exists()
     assert (run_dir / "decision_trace.json").exists()
+
+
+def test_summarise_seeds_aggregates_successful_runs_only():
+    table = pd.DataFrame({
+        "dataset": ["a", "a", "a", "b"],
+        "seed": [0, 1, 2, 0],
+        "status": ["ok", "ok", "failed", "ok"],
+        "target_correct": [True, True, np.nan, False],
+        "holdout_f1_macro": [0.8, 0.6, np.nan, 0.5],
+        "holdout_balanced_accuracy": [0.9, 0.7, np.nan, 0.5],
+        "selected_model": ["LR", "LR", np.nan, "RF"],
+        "replans": [0, 1, np.nan, 0],
+    })
+    out = summarise_seeds(table).set_index("dataset")
+    a, b = out.loc["a"], out.loc["b"]
+    assert a["seeds"] == "0 1 2" and a["n_ok"] == 2 and a["target_correct"] == 2
+    assert np.isclose(a["holdout_f1_macro_mean"], 0.7)
+    assert np.isclose(a["holdout_f1_macro_std"], np.std([0.8, 0.6], ddof=1))
+    assert (a["holdout_f1_macro_min"], a["holdout_f1_macro_max"]) == (0.6, 0.8)
+    assert a["selected_models"] == "LR (2)" and a["replans"] == 1
+    assert b["n_ok"] == 1 and b["target_correct"] == 0 and b["holdout_f1_macro_std"] == 0.0

@@ -1,0 +1,83 @@
+{
+  "run_id": "20261215_171826_d359f580",
+  "dataset": "data/mushroom.csv",
+  "dataset_sha256": "e65d082030501a3ebcbcd7c9f7c71aa9d28fdfff463bf4cf4716a3fe13ac360e",
+  "target": "col_0",
+  "target_inferred": true,
+  "seed": 0,
+  "test_size": 0.2,
+  "max_replans": 1,
+  "n_rows_total": 8124,
+  "n_dev": 6499,
+  "n_holdout": 1625,
+  "n_dropped_missing_target": 0,
+  "stratified_split": true,
+  "validation_scheme": "stratified 5-fold CV",
+  "selection_metric": "cross-validated balanced accuracy (tie-break: macro-F1)",
+  "iterations": 1,
+  "replans": 0,
+  "selected_model": "RandomForest",
+  "selected_iteration": 1,
+  "cv": {
+    "balanced_accuracy": 1.0,
+    "balanced_accuracy_std": 0.0,
+    "f1_macro": 1.0,
+    "f1_macro_std": 0.0,
+    "accuracy": 1.0,
+    "n_folds": 5
+  },
+  "holdout": {
+    "accuracy": 1.0,
+    "balanced_accuracy": 1.0,
+    "f1_macro": 1.0,
+    "precision_macro": 1.0,
+    "recall_macro": 1.0,
+    "n": 1625,
+    "ci95": {
+      "f1_macro": [
+        1.0,
+        1.0
+      ],
+      "balanced_accuracy": [
+        1.0,
+        1.0
+      ]
+    },
+    "per_class": {
+      "e": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 842
+      },
+      "p": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 783
+      }
+    }
+  },
+  "holdout_evaluations": 1,
+  "runtime_seconds": 10.48,
+  "artefacts": {
+    "confusion_matrix": "confusion_matrix.png",
+    "model_comparison": "model_comparison.png",
+    "feature_importance": "feature_importance.png"
+  },
+  "environment": {
+    "python": "3.12.9",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "packages": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.10.0",
+      "scipy": "1.18.1",
+      "imbalanced-learn": "0.14.2",
+      "matplotlib": "3.11.2",
+      "joblib": "1.6.0"
+    }
+  }
+}

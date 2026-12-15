@@ -1,0 +1,82 @@
+[
+  {
+    "step": "load_data",
+    "reason": "Auto-detected: delimiter=',', header=present, NA markers=['?', 'NA', 'N/A', 'n/a', 'na']... → shape=891×12",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "infer_target",
+    "reason": "Selected 'Survived' as the target column (structural column statistics only; no model fitted). Top-3 scores: [Survived=1.10, Sex=0.85, Embarked=0.72]",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "split_holdout",
+    "reason": "712 development rows / 179 holdout rows (stratified, test_size=0.2, seed=0). The holdout is locked until the final evaluation.",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "profile_dataset",
+    "reason": "Development data profiled: 712 rows, 12 cols, classification=True, imbalance_ratio=1.608",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "initial_assessment",
+    "reason": "Dataset: 712 rows × 12 cols | size=small | imbalance=normal (ratio=1.6) | missing=high | high_card_cats=2",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "drop_id_like_columns",
+    "reason": "Identifier-like columns detected: ['PassengerId', 'Name']. Excluding them from the features (they cannot generalise).",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "drop_high_missing_columns",
+    "reason": "Columns with >40 % missing detected: ['Cabin']. Excluding them from the features; remaining gaps get median/most-frequent imputation plus missing-value indicators.",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "reduce_high_cardinality",
+    "reason": "High-cardinality categoricals detected: ['Ticket', 'Cabin']. Capped one-hot encoding (at most 20 levels per column, rare levels pooled) instead of full one-hot.",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "use_repeated_cross_validation",
+    "reason": "Small dataset (<1 000 development rows). Repeated stratified k-fold CV (3 repeats) for a more stable model ranking.",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "runtime_config",
+    "reason": "Iteration 1 executes: {'drop_columns': ('PassengerId', 'Name', 'Cabin'), 'missing_indicator': True, 'high_cardinality_columns': ('Ticket',), 'repeated_cv': True}",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "validation_scheme",
+    "reason": "Model ranking uses repeated stratified 5-fold CV (3 repeats) on development data.",
+    "timestamp": "2026-12-15T17:13:35Z"
+  },
+  {
+    "step": "iteration_best",
+    "reason": "Iteration 1: SVC_RBF — CV balanced_acc=0.812±0.027, f1_macro=0.818",
+    "timestamp": "2026-12-15T17:13:41Z"
+  },
+  {
+    "step": "reflection",
+    "reason": "Status=ok, issues=0, replan=False",
+    "timestamp": "2026-12-15T17:13:41Z"
+  },
+  {
+    "step": "stop_iterating",
+    "reason": "No re-plan needed.",
+    "timestamp": "2026-12-15T17:13:41Z"
+  },
+  {
+    "step": "final_model_selected",
+    "reason": "SVC_RBF (iteration 1) chosen across all iterations by CV balanced accuracy (0.812, macro-F1 0.818) on development data.",
+    "timestamp": "2026-12-15T17:13:41Z"
+  },
+  {
+    "step": "final_holdout_evaluation",
+    "reason": "Holdout evaluated once (179 rows): f1_macro=0.788 (95% CI 0.725–0.847), balanced_acc=0.781.",
+    "timestamp": "2026-12-15T17:13:42Z"
+  }
+]

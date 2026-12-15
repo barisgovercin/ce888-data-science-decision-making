@@ -1,0 +1,117 @@
+[
+  {
+    "step": "load_data",
+    "reason": "Auto-detected: delimiter=',', header=present, NA markers=['?', 'NA', 'N/A', 'n/a', 'na']... → shape=284807×31",
+    "timestamp": "2026-12-15T17:25:37Z"
+  },
+  {
+    "step": "infer_target",
+    "reason": "Selected 'Class' as the target column (structural column statistics only; no model fitted). Top-3 scores: [Class=1.40, Amount=-0.20, Time=-0.60]",
+    "timestamp": "2026-12-15T17:25:37Z"
+  },
+  {
+    "step": "split_holdout",
+    "reason": "227845 development rows / 56962 holdout rows (stratified, test_size=0.2, seed=1). The holdout is locked until the final evaluation.",
+    "timestamp": "2026-12-15T17:25:37Z"
+  },
+  {
+    "step": "profile_dataset",
+    "reason": "Development data profiled: 227845 rows, 31 cols, classification=True, imbalance_ratio=577.287",
+    "timestamp": "2026-12-15T17:25:38Z"
+  },
+  {
+    "step": "initial_assessment",
+    "reason": "Dataset: 227845 rows × 31 cols | size=large | imbalance=severe (ratio=577.3) | missing=none | high_card_cats=0",
+    "timestamp": "2026-12-15T17:25:38Z"
+  },
+  {
+    "step": "apply_class_weights",
+    "reason": "Severe imbalance (ratio ≥ 10). Using class_weight='balanced'. SMOTE-family oversampling is reserved for re-planning and is kept only if it improves the cross-validated score.",
+    "timestamp": "2026-12-15T17:25:38Z"
+  },
+  {
+    "step": "skip_expensive_models",
+    "reason": "Large dataset (≥15 000 development rows): leaving SVC and KNN out of the candidate pool to keep runtime manageable.",
+    "timestamp": "2026-12-15T17:25:38Z"
+  },
+  {
+    "step": "runtime_config",
+    "reason": "Iteration 1 executes: {'class_weight': 'balanced', 'skip_expensive': True}",
+    "timestamp": "2026-12-15T17:25:38Z"
+  },
+  {
+    "step": "validation_scheme",
+    "reason": "Model ranking uses single stratified 80/20 validation split (>50000 rows) on development data.",
+    "timestamp": "2026-12-15T17:25:38Z"
+  },
+  {
+    "step": "iteration_best",
+    "reason": "Iteration 1: LogisticRegression — CV balanced_acc=0.932±0.000, f1_macro=0.553",
+    "timestamp": "2026-12-15T17:25:57Z"
+  },
+  {
+    "step": "reflection",
+    "reason": "Status=needs_attention, issues=3, replan=True",
+    "timestamp": "2026-12-15T17:25:57Z"
+  },
+  {
+    "step": "replan_1",
+    "reason": "1 critical issue(s) found and F1=0.553 is below 0.7. Re-planning to try corrective strategies.",
+    "timestamp": "2026-12-15T17:25:57Z"
+  },
+  {
+    "step": "apply_regularisation",
+    "reason": "Replan #1: overfitting detected. Adding regularisation / reducing model complexity.",
+    "timestamp": "2026-12-15T17:25:57Z"
+  },
+  {
+    "step": "try_ensemble",
+    "reason": "Replan #1: low performance detected. Adding VotingClassifier ensemble of top models.",
+    "timestamp": "2026-12-15T17:25:57Z"
+  },
+  {
+    "step": "add_feature_engineering",
+    "reason": "Replan #1: feature engineering recommended (advisory only — no features are generated automatically).",
+    "timestamp": "2026-12-15T17:25:57Z"
+  },
+  {
+    "step": "runtime_config",
+    "reason": "Iteration 2 executes: {'class_weight': 'balanced', 'regularise': True, 'skip_expensive': True, 'try_ensemble': True, 'advisory': ('add_feature_engineering',)}",
+    "timestamp": "2026-12-15T17:25:57Z"
+  },
+  {
+    "step": "replan_model_selection",
+    "reason": "Using the alternative model pool for re-planning.",
+    "timestamp": "2026-12-15T17:25:57Z"
+  },
+  {
+    "step": "try_ensemble",
+    "reason": "Building Ensemble_Top3_soft from the top cross-validated models: ['HistGradientBoosting_Tuned_Reg', 'RandomForest_Conservative_Reg', 'LogisticRegression_L1_Reg'].",
+    "timestamp": "2026-12-15T17:28:56Z"
+  },
+  {
+    "step": "iteration_best",
+    "reason": "Iteration 2: HistGradientBoosting_Tuned_Reg — CV balanced_acc=0.942±0.000, f1_macro=0.581",
+    "timestamp": "2026-12-15T17:31:50Z"
+  },
+  {
+    "step": "reflection",
+    "reason": "Status=needs_attention, issues=2, replan=False",
+    "timestamp": "2026-12-15T17:31:50Z"
+  },
+  {
+    "step": "stop_iterating",
+    "reason": "No re-plan needed.",
+    "timestamp": "2026-12-15T17:31:50Z"
+  },
+  {
+    "step": "final_model_selected",
+    "reason": "HistGradientBoosting_Tuned_Reg (iteration 2) chosen across all iterations by CV balanced accuracy (0.942, macro-F1 0.581) on development data.",
+    "timestamp": "2026-12-15T17:31:50Z"
+  },
+  {
+    "step": "final_holdout_evaluation",
+    "reason": "Holdout evaluated once (56962 rows): f1_macro=0.574 (95% CI 0.560–0.589), balanced_acc=0.946.",
+    "timestamp": "2026-12-15T17:31:55Z"
+  }
+]

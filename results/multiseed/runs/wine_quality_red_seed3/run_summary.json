@@ -1,0 +1,107 @@
+{
+  "run_id": "20261215_171448_c658a6dc",
+  "dataset": "data/winequality-red.csv",
+  "dataset_sha256": "4a402cf041b025d4566d954c3b9ba8635a3a8a01e039005d97d6a710278cf05e",
+  "target": "quality",
+  "target_inferred": true,
+  "seed": 3,
+  "test_size": 0.2,
+  "max_replans": 1,
+  "n_rows_total": 1599,
+  "n_dev": 1279,
+  "n_holdout": 320,
+  "n_dropped_missing_target": 0,
+  "stratified_split": true,
+  "validation_scheme": "stratified 5-fold CV",
+  "selection_metric": "cross-validated balanced accuracy (tie-break: macro-F1)",
+  "iterations": 2,
+  "replans": 1,
+  "selected_model": "Ensemble_Top3_soft",
+  "selected_iteration": 2,
+  "cv": {
+    "balanced_accuracy": 0.4618109413292791,
+    "balanced_accuracy_std": 0.06395599445288647,
+    "f1_macro": 0.3518790825398744,
+    "f1_macro_std": 0.018201882621237918,
+    "accuracy": 0.535579044117647,
+    "n_folds": 5
+  },
+  "holdout": {
+    "accuracy": 0.571875,
+    "balanced_accuracy": 0.648294061942959,
+    "f1_macro": 0.42685344244734197,
+    "precision_macro": 0.40128857315857586,
+    "recall_macro": 0.648294061942959,
+    "n": 320,
+    "ci95": {
+      "f1_macro": [
+        0.3473296742475409,
+        0.5084757286279458
+      ],
+      "balanced_accuracy": [
+        0.5174920102404341,
+        0.7702372528927106
+      ]
+    },
+    "per_class": {
+      "3": {
+        "precision": 0.1,
+        "recall": 0.5,
+        "f1": 0.1667,
+        "support": 2
+      },
+      "4": {
+        "precision": 0.1667,
+        "recall": 0.6364,
+        "f1": 0.2642,
+        "support": 11
+      },
+      "5": {
+        "precision": 0.802,
+        "recall": 0.5956,
+        "f1": 0.6835,
+        "support": 136
+      },
+      "6": {
+        "precision": 0.6701,
+        "recall": 0.5078,
+        "f1": 0.5778,
+        "support": 128
+      },
+      "7": {
+        "precision": 0.4815,
+        "recall": 0.65,
+        "f1": 0.5532,
+        "support": 40
+      },
+      "8": {
+        "precision": 0.1875,
+        "recall": 1.0,
+        "f1": 0.3158,
+        "support": 3
+      }
+    }
+  },
+  "holdout_evaluations": 1,
+  "runtime_seconds": 12.71,
+  "artefacts": {
+    "confusion_matrix": "confusion_matrix.png",
+    "model_comparison": "model_comparison.png",
+    "feature_importance": null
+  },
+  "environment": {
+    "python": "3.12.9",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "packages": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.10.0",
+      "scipy": "1.18.1",
+      "imbalanced-learn": "0.14.2",
+      "matplotlib": "3.11.2",
+      "joblib": "1.6.0"
+    }
+  }
+}

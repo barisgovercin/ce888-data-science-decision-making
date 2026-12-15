@@ -1,0 +1,198 @@
+{
+  "protocol": {
+    "n_rows_total": 32561,
+    "n_dev": 26048,
+    "n_holdout": 6513,
+    "n_dropped_missing_target": 0,
+    "stratified_split": true,
+    "validation_scheme": "stratified 3-fold CV",
+    "selection_metric": "cross-validated balanced accuracy (tie-break: macro-F1)"
+  },
+  "selection": {
+    "leaderboard": [
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.8295454982599776,
+        "accuracy_std": 0.0021325526144928475,
+        "balanced_accuracy": 0.8414239516763303,
+        "balanced_accuracy_std": 0.00524327647653914,
+        "f1_macro": 0.7944197708069279,
+        "f1_macro_std": 0.0020471185981213833,
+        "precision_macro": 0.7759783420454851,
+        "precision_macro_std": 0.001814465362471849,
+        "recall_macro": 0.8414239516763303,
+        "recall_macro_std": 0.00524327647653914,
+        "train_accuracy": 0.843884318570938,
+        "per_class_f1": {
+          "<=50K": 0.8794,
+          ">50K": 0.7095
+        },
+        "model": "HistGradientBoosting",
+        "iteration": 1
+      },
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.8098510436655233,
+        "accuracy_std": 0.0009403959345116545,
+        "balanced_accuracy": 0.823391746065373,
+        "balanced_accuracy_std": 0.006469880026502162,
+        "f1_macro": 0.7734442429136257,
+        "f1_macro_std": 0.002029772294745961,
+        "precision_macro": 0.7571709154675069,
+        "precision_macro_std": 0.0021997330804655823,
+        "recall_macro": 0.823391746065373,
+        "recall_macro_std": 0.006469880026502162,
+        "train_accuracy": 0.8119048701511914,
+        "per_class_f1": {
+          "<=50K": 0.8642,
+          ">50K": 0.6827
+        },
+        "model": "LogisticRegression",
+        "iteration": 1
+      },
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.7962218555218913,
+        "accuracy_std": 0.012775124615189778,
+        "balanced_accuracy": 0.817734784436429,
+        "balanced_accuracy_std": 0.004127961437259441,
+        "f1_macro": 0.7614138007743172,
+        "f1_macro_std": 0.010966555477643823,
+        "precision_macro": 0.7479322476281469,
+        "precision_macro_std": 0.008376147098664953,
+        "recall_macro": 0.817734784436429,
+        "recall_macro_std": 0.004127961437259441,
+        "train_accuracy": 0.8068568243615654,
+        "per_class_f1": {
+          "<=50K": 0.8526,
+          ">50K": 0.6701
+        },
+        "model": "DecisionTree",
+        "iteration": 1
+      },
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.8418304589947168,
+        "accuracy_std": 0.0001517898114459982,
+        "balanced_accuracy": 0.8086982935881674,
+        "balanced_accuracy_std": 0.006905568696894588,
+        "f1_macro": 0.7936194720553814,
+        "f1_macro_std": 0.0026861558676912864,
+        "precision_macro": 0.7825206739478395,
+        "precision_macro_std": 0.00025560199768391513,
+        "recall_macro": 0.8086982935881674,
+        "recall_macro_std": 0.006905568696894588,
+        "train_accuracy": 0.9962953050330615,
+        "per_class_f1": {
+          "<=50K": 0.8934,
+          ">50K": 0.694
+        },
+        "model": "RandomForest",
+        "iteration": 1
+      },
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.8335764825542888,
+        "accuracy_std": 0.0024497178683993547,
+        "balanced_accuracy": 0.7528126906643396,
+        "balanced_accuracy_std": 0.006378762733995914,
+        "f1_macro": 0.7628263981133302,
+        "f1_macro_std": 0.0045302893200499595,
+        "precision_macro": 0.7757169739475778,
+        "precision_macro_std": 0.0038075521519279807,
+        "recall_macro": 0.7528126906643396,
+        "recall_macro_std": 0.006378762733995914,
+        "train_accuracy": 1.0,
+        "per_class_f1": {
+          "<=50K": 0.8924,
+          ">50K": 0.6334
+        },
+        "model": "ExtraTrees",
+        "iteration": 1
+      },
+      {
+        "evaluation": "cross_validation",
+        "n_folds": 3,
+        "accuracy": 0.7591753678404659,
+        "accuracy_std": 1.3075496638885686e-05,
+        "balanced_accuracy": 0.5,
+        "balanced_accuracy_std": 0.0,
+        "f1_macro": 0.4315518405178506,
+        "f1_macro_std": 4.225150715150067e-06,
+        "precision_macro": 0.37958768392023295,
+        "precision_macro_std": 6.537748319442843e-06,
+        "recall_macro": 0.5,
+        "recall_macro_std": 0.0,
+        "train_accuracy": 0.7591753683729031,
+        "per_class_f1": {
+          "<=50K": 0.8631,
+          ">50K": 0.0
+        },
+        "model": "DummyMostFrequent",
+        "iteration": 1
+      }
+    ],
+    "selected_model": "HistGradientBoosting",
+    "selected_iteration": 1
+  },
+  "final_holdout": {
+    "model": "HistGradientBoosting",
+    "evaluation": "holdout",
+    "n": 6513,
+    "accuracy": 0.828036235221864,
+    "balanced_accuracy": 0.8412413461340047,
+    "f1_macro": 0.7931416082286,
+    "precision_macro": 0.7747104066713664,
+    "recall_macro": 0.8412413461340047,
+    "per_class": {
+      "<=50K": {
+        "precision": 0.9507,
+        "recall": 0.8158,
+        "f1": 0.8781,
+        "support": 4945
+      },
+      ">50K": {
+        "precision": 0.5987,
+        "recall": 0.8667,
+        "f1": 0.7082,
+        "support": 1568
+      }
+    },
+    "per_class_f1": {
+      "<=50K": 0.8781,
+      ">50K": 0.7082
+    },
+    "confusion_matrix": {
+      "labels": [
+        "<=50K",
+        ">50K"
+      ],
+      "matrix": [
+        [
+          4034,
+          911
+        ],
+        [
+          209,
+          1359
+        ]
+      ]
+    },
+    "ci95": {
+      "f1_macro": [
+        0.7828619991486041,
+        0.8036516770359998
+      ],
+      "balanced_accuracy": [
+        0.8312314434636809,
+        0.8514341205228694
+      ]
+    },
+    "ci_method": "percentile bootstrap, 1000 resamples, seed 0"
+  }
+}

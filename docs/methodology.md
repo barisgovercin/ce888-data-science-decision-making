@@ -83,6 +83,9 @@ outputs over many profiles and reflections.
   SHA-256.
 * `scripts/run_experiments.py` runs fresh, memory-free runs over the
   evaluation datasets and writes `results/summary.csv` and `summary.json`.
+  With `--seeds 0 1 2 3 4 --results_dir results/multiseed` it repeats the
+  protocol on five further splits; `scripts/summarise_seeds.py` turns that
+  run into one row per dataset (`results/multiseed/aggregate.csv`).
 * `scripts/run_original_protocol.py` re-runs commit `9df59d4` in the
   same pinned environment for a like-for-like comparison.
 * Pytest turns `DeprecationWarning` and `FutureWarning` into errors. The

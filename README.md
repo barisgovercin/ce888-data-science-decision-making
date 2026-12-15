@@ -96,7 +96,8 @@ Each run folder contains:
 
 ## Results
 
-All figures are macro-F1 for seed 42, with the target inferred automatically (`--target auto`).
+Tables A–C report macro-F1 for seed 42; table D repeats the revised protocol on five more
+seeds. The target is always inferred automatically (`--target auto`).
 The target column was identified correctly on all ten datasets in both protocols.
 
 ### A and B: original protocol (selection and reporting on the same split; optimistic)
@@ -156,12 +157,52 @@ uses a single validation split; its "fold std" is therefore 0.
 - Runtimes are recorded in both CSV files. They are indicative only: the two runs overlapped on
   one Apple M4 Pro laptop. The revised run took about 7 minutes for all ten datasets.
 
+### D. Five further splits (seeds 0–4)
+
+Table C rests on a single split. The revised protocol was rerun with seeds 0–4: each seed draws
+its own holdout and CV folds, and every run starts with empty memory.
+
+| Dataset | Holdout macro-F1, mean ± SD over seeds 0–4 | Range | Seed 42 (table C) | Models selected (number of runs) |
+|---|---|---|---|---|
+| Example | 1.000 ± 0.000 | 1.000–1.000 | 1.000 | LR (5) |
+| Titanic | 0.822 ± 0.021 | 0.788–0.842 | 0.795 | SVC (RBF) (3), HistGB (2) |
+| Wine Quality (red) | 0.371 ± 0.069 | 0.256–0.427 | 0.361 | Ensemble (3), KNN (1), LR (1); one re-plan in every run |
+| Bank Marketing | 0.743 ± 0.004 | 0.736–0.747 | 0.744 | HistGB (5) |
+| Adult Income | 0.798 ± 0.005 | 0.793–0.802 | 0.796 | HistGB (5) |
+| Mushroom | 1.000 ± 0.000 | 1.000–1.000 | 1.000 | RF (3), KNN (1), decision tree (1) |
+| Credit Card Fraud | 0.598 ± 0.067 | 0.554–0.714 | 0.551 | LR (2), RF (1), HistGB (1), Ensemble (1); one re-plan in every run |
+| Letter Recognition | 0.970 ± 0.002 | 0.967–0.973 | 0.974 | ExtraTrees (5) |
+| Ionosphere | 0.943 ± 0.032 | 0.904–0.984 | 0.953 | SVC (RBF) (3), ExtraTrees (2) |
+| Dry Bean | 0.942 ± 0.005 | 0.935–0.947 | 0.936 | SVC (RBF) (5) |
+
+Source: [`results/multiseed/aggregate.csv`](results/multiseed/aggregate.csv), built by
+`scripts/summarise_seeds.py` from the per-run rows in
+[`results/multiseed/summary.csv`](results/multiseed/summary.csv). SD is the sample standard
+deviation over the five seeds.
+
+- The target column was identified correctly in all 50 runs.
+- On the four largest multi-fold datasets (Bank Marketing, Adult Income, Letter Recognition,
+  Dry Bean) the five scores span at most 0.013, and the seed-42 score is within 0.006 of
+  their mean.
+- On small or extremely imbalanced data the split matters as much as the method. Wine Quality
+  ranges from 0.256 to 0.427, Ionosphere from 0.904 to 0.984 and Credit Card Fraud from 0.554
+  to 0.714. Credit Card Fraud's seed-42 score (0.551) is below all five; Titanic's (0.795) is
+  below four of the five. Differences of this size between single-split results say little
+  about the methods.
+- The selected model is stable on the larger datasets. On the smaller ones it changes with the
+  split, because several models score within CV noise of each other.
+- The run took about 43 minutes on the same laptop, 34 of them on Credit Card Fraud. Other work
+  was running at the same time, so treat the recorded runtimes as indicative.
+
 ## Reproducing
 
 ```bash
 pip install -r requirements-dev.txt
 python scripts/fetch_creditcard.py            # ~150 MB; verified by SHA-256 (not stored in git)
 python scripts/run_experiments.py --seeds 42  # revised protocol, all ten datasets -> results/
+python scripts/run_experiments.py --seeds 0 1 2 3 4 --results_dir results/multiseed \
+    --work_dir outputs/experiments_multiseed     # table D (about 45 minutes)
+python scripts/summarise_seeds.py --results_dir results/multiseed  # -> aggregate.csv
 pytest --cov                                  # tests and coverage
 ruff check .
 ```
@@ -172,7 +213,7 @@ ruff check .
 ## Tests
 
 ```bash
-pytest --cov      # 117 passed; 93 % line coverage of agents/, tools/ and agentic_data_scientist.py
+pytest --cov      # 118 passed; 93 % line coverage of agents/, tools/ and agentic_data_scientist.py
 ruff check .      # all checks passed
 ```
 
@@ -183,9 +224,10 @@ the test run. CI runs the same checks on GitHub Actions (Ubuntu, Python 3.12).
 
 ## Limitations
 
-- **One split.** Results come from one holdout split (seed 42). With small datasets
-  (Ionosphere has a 71-row holdout, the example dataset 4 rows), the confidence intervals
-  are wide, and small differences between models are not meaningful.
+- **Few splits.** Table C is one holdout split (seed 42), and table D adds five more. On
+  small datasets (Ionosphere has a 71-row holdout, the example dataset 4 rows) and on Credit
+  Card Fraud, scores move by several points between splits, so small differences between
+  models or runs are not meaningful.
 - **Heuristic target inference.** Target inference uses the whole file. It reads only column
   structure and fits no model, but it can still pick the wrong column on unusual schemas.
   Passing `--target` explicitly avoids this.

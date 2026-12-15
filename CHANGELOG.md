@@ -12,6 +12,8 @@
 - Holdout metrics come with percentile bootstrap 95 % confidence intervals, per-class
   precision, recall and F1, and a confusion matrix.
 - New `tests/test_leakage.py`: corrupting the holdout must not change any decision.
+- Robustness check on five further splits (seeds 0–4) in `results/multiseed/`, with
+  `scripts/summarise_seeds.py` and `tools.experiments.summarise_seeds` to aggregate it.
 
 ### Planner and modelling
 - Every plan step is registered as executable or advisory and resolved into a
@@ -34,6 +36,10 @@
 - Fixes for pandas 3: string-dtype columns are now profiled, and the deprecated
   `infer_datetime_format` is gone. `datetime.utcnow` was replaced, the duplicated
   exception handling removed, and smoke tests use `sys.executable`.
+
+### Privacy
+- The author's registration number was removed from the READMEs, the slides and the
+  PDF metadata, and masked in the opening seconds of the demo video.
 
 ## 1.0.0 (April 2026): coursework submission
 - Commit `9df59d4`, as submitted for CE888.

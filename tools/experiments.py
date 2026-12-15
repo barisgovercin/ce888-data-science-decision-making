@@ -135,3 +135,34 @@ def run_experiments(
         "rows": table.where(pd.notna(table), None).to_dict(orient="records"),
     })
     return table
+
+
+def summarise_seeds(table: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate a multi-seed ``summary.csv`` into one row per dataset.
+
+    Only successful runs enter the statistics; ``n_ok`` says how many there
+    were.  ``*_std`` is the sample standard deviation across seeds (0 for a
+    single run).  Each seed draws its own holdout, so the spread reflects both
+    the split and the agent's choices.
+    """
+    rows = []
+    for name, group in table.groupby("dataset", sort=False):
+        runs = group[group["status"] == "ok"]
+        f1 = runs["holdout_f1_macro"].astype(float)
+        bal = runs["holdout_balanced_accuracy"].astype(float)
+        models = runs["selected_model"].value_counts()
+        rows.append({
+            "dataset": name,
+            "seeds": " ".join(str(s) for s in group["seed"]),
+            "n_ok": len(runs),
+            "target_correct": int(sum(str(v) == "True" for v in runs["target_correct"])),
+            "holdout_f1_macro_mean": f1.mean(),
+            "holdout_f1_macro_std": f1.std(ddof=1) if len(f1) > 1 else 0.0,
+            "holdout_f1_macro_min": f1.min(),
+            "holdout_f1_macro_max": f1.max(),
+            "holdout_balanced_accuracy_mean": bal.mean(),
+            "holdout_balanced_accuracy_std": bal.std(ddof=1) if len(bal) > 1 else 0.0,
+            "selected_models": "; ".join(f"{m} ({c})" for m, c in models.items()),
+            "replans": int(runs["replans"].sum()),
+        })
+    return pd.DataFrame(rows)

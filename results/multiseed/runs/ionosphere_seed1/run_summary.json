@@ -1,0 +1,83 @@
+{
+  "run_id": "20261215_175511_50a9327d",
+  "dataset": "data/ionosphere.csv",
+  "dataset_sha256": "46d52186b84e20be52918adb93e8fb9926b34795ff7504c24350ae0616a04bbd",
+  "target": "col_34",
+  "target_inferred": true,
+  "seed": 1,
+  "test_size": 0.2,
+  "max_replans": 1,
+  "n_rows_total": 351,
+  "n_dev": 280,
+  "n_holdout": 71,
+  "n_dropped_missing_target": 0,
+  "stratified_split": true,
+  "validation_scheme": "repeated stratified 5-fold CV (3 repeats)",
+  "selection_metric": "cross-validated balanced accuracy (tie-break: macro-F1)",
+  "iterations": 1,
+  "replans": 0,
+  "selected_model": "SVC_RBF",
+  "selected_iteration": 1,
+  "cv": {
+    "balanced_accuracy": 0.9257142857142857,
+    "balanced_accuracy_std": 0.02328442125363336,
+    "f1_macro": 0.9340723525362065,
+    "f1_macro_std": 0.02231061913161278,
+    "accuracy": 0.9404761904761905,
+    "n_folds": 15
+  },
+  "holdout": {
+    "accuracy": 0.9154929577464789,
+    "balanced_accuracy": 0.8891304347826088,
+    "f1_macro": 0.9035326086956521,
+    "precision_macro": 0.9261904761904762,
+    "recall_macro": 0.8891304347826088,
+    "n": 71,
+    "ci95": {
+      "f1_macro": [
+        0.8210675049463709,
+        0.9661904761904762
+      ],
+      "balanced_accuracy": [
+        0.7996755952380953,
+        0.9587853535353534
+      ]
+    },
+    "per_class": {
+      "b": {
+        "precision": 0.9524,
+        "recall": 0.8,
+        "f1": 0.8696,
+        "support": 25
+      },
+      "g": {
+        "precision": 0.9,
+        "recall": 0.9783,
+        "f1": 0.9375,
+        "support": 46
+      }
+    }
+  },
+  "holdout_evaluations": 1,
+  "runtime_seconds": 5.65,
+  "artefacts": {
+    "confusion_matrix": "confusion_matrix.png",
+    "model_comparison": "model_comparison.png",
+    "feature_importance": null
+  },
+  "environment": {
+    "python": "3.12.9",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "packages": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.10.0",
+      "scipy": "1.18.1",
+      "imbalanced-learn": "0.14.2",
+      "matplotlib": "3.11.2",
+      "joblib": "1.6.0"
+    }
+  }
+}

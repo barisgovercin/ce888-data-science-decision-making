@@ -1,0 +1,77 @@
+[
+  {
+    "step": "load_data",
+    "reason": "Auto-detected: delimiter=';', header=present, NA markers=['?', 'NA', 'N/A', 'n/a', 'na']... → shape=45211×17",
+    "timestamp": "2026-12-15T17:16:20Z"
+  },
+  {
+    "step": "infer_target",
+    "reason": "Selected 'y' as the target column (structural column statistics only; no model fitted). Top-3 scores: [y=2.15, default=1.85, housing=0.85]",
+    "timestamp": "2026-12-15T17:16:20Z"
+  },
+  {
+    "step": "split_holdout",
+    "reason": "36168 development rows / 9043 holdout rows (stratified, test_size=0.2, seed=3). The holdout is locked until the final evaluation.",
+    "timestamp": "2026-12-15T17:16:20Z"
+  },
+  {
+    "step": "profile_dataset",
+    "reason": "Development data profiled: 36168 rows, 17 cols, classification=True, imbalance_ratio=7.548",
+    "timestamp": "2026-12-15T17:16:20Z"
+  },
+  {
+    "step": "initial_assessment",
+    "reason": "Dataset: 36168 rows × 17 cols | size=large | imbalance=high (ratio=7.5) | missing=high | high_card_cats=0",
+    "timestamp": "2026-12-15T17:16:20Z"
+  },
+  {
+    "step": "drop_high_missing_columns",
+    "reason": "Columns with >40 % missing detected: ['poutcome']. Excluding them from the features; remaining gaps get median/most-frequent imputation plus missing-value indicators.",
+    "timestamp": "2026-12-15T17:16:20Z"
+  },
+  {
+    "step": "apply_class_weights",
+    "reason": "High imbalance (ratio ≥ 3). Using class_weight='balanced' in supported models.",
+    "timestamp": "2026-12-15T17:16:20Z"
+  },
+  {
+    "step": "skip_expensive_models",
+    "reason": "Large dataset (≥15 000 development rows): leaving SVC and KNN out of the candidate pool to keep runtime manageable.",
+    "timestamp": "2026-12-15T17:16:20Z"
+  },
+  {
+    "step": "runtime_config",
+    "reason": "Iteration 1 executes: {'class_weight': 'balanced', 'drop_columns': ('poutcome',), 'missing_indicator': True, 'skip_expensive': True}",
+    "timestamp": "2026-12-15T17:16:20Z"
+  },
+  {
+    "step": "validation_scheme",
+    "reason": "Model ranking uses stratified 3-fold CV on development data.",
+    "timestamp": "2026-12-15T17:16:20Z"
+  },
+  {
+    "step": "iteration_best",
+    "reason": "Iteration 1: HistGradientBoosting — CV balanced_acc=0.863±0.002, f1_macro=0.745",
+    "timestamp": "2026-12-15T17:16:28Z"
+  },
+  {
+    "step": "reflection",
+    "reason": "Status=needs_attention, issues=1, replan=False",
+    "timestamp": "2026-12-15T17:16:28Z"
+  },
+  {
+    "step": "stop_iterating",
+    "reason": "No re-plan needed.",
+    "timestamp": "2026-12-15T17:16:28Z"
+  },
+  {
+    "step": "final_model_selected",
+    "reason": "HistGradientBoosting (iteration 1) chosen across all iterations by CV balanced accuracy (0.863, macro-F1 0.745) on development data.",
+    "timestamp": "2026-12-15T17:16:28Z"
+  },
+  {
+    "step": "final_holdout_evaluation",
+    "reason": "Holdout evaluated once (9043 rows): f1_macro=0.736 (95% CI 0.723–0.747), balanced_acc=0.860.",
+    "timestamp": "2026-12-15T17:16:42Z"
+  }
+]
